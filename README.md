@@ -6,6 +6,7 @@ Kit para crear proyectos de producción con agentes de IA (Claude Code + Codex, 
 
 | Documento | Qué tiene |
 |---|---|
+| [docs/ESTADO.md](docs/ESTADO.md) | **Para retomar:** qué se hizo, dónde quedó y qué sigue |
 | [docs/PILOTO.md](docs/PILOTO.md) | **Empieza aquí:** la guía de una página del piloto (v0.1) |
 | [docs/FLUJO.md](docs/FLUJO.md) | El flujo completo, de la idea a producción, explicado paso a paso |
 | [docs/DISENO-KIT.md](docs/DISENO-KIT.md) | El plano del kit: piezas, estructura generada, guardias, agentes, skills, configuración y plan de construcción |

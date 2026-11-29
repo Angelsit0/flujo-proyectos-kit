@@ -1,0 +1,133 @@
+# Estado del kit y cómo retomar
+
+> Última actualización: 2026-11-29. Este archivo es el **punto de entrada para retomar el trabajo**: qué se hizo, dónde quedó y qué sigue. Se actualiza al cerrar cada sesión.
+
+## 1. En una frase
+
+El **diseño está cerrado** y aprobado por cuatro rondas de revisión independiente. **Todavía no hay código del kit.** Lo siguiente es terminar la preparación del paso 0 y empezar a construir el **piloto** ([PILOTO.md](PILOTO.md)).
+
+## 2. Qué se hizo (2026-11-27 a 2026-11-29)
+
+### Investigación y diseño (27-nov)
+
+- Investigación con documentación oficial (Context7), la comunidad (last30days) y la web. Evidencia en [investigacion/2026-11-27-hallazgos.md](investigacion/2026-11-27-hallazgos.md).
+- Documentos de diseño:
+  - [FLUJO.md](FLUJO.md): el flujo.
+  - [DISENO-KIT.md](DISENO-KIT.md): el plano.
+  - [ARQUITECTURAS.md](ARQUITECTURAS.md): las arquitecturas.
+  - [HERRAMIENTAS.md](HERRAMIENTAS.md): las herramientas.
+  - [ORCA.md](ORCA.md): la orquestación.
+  - [PREPARACION.md](PREPARACION.md): las decisiones.
+- Pruebas prácticas en esta PC:
+  - Spec Kit v1.4.4, con sus presets y extensiones en Claude y Codex.
+  - Guardias como hooks de Claude.
+  - `permissions.deny`.
+
+### Codex conectado (28-nov)
+
+- Codex CLI 0.172.0 con sesión iniciada mediante `codex login`, con la cuenta de ChatGPT. El inicio con código de dispositivo estaba bloqueado en la cuenta. En Orca, Codex quedó como cuenta "System default".
+- Modelos de la cuenta, según `~/.codex/models_cache.json`:
+
+  | Modelo | Para qué |
+  |---|---|
+  | `gpt-6.2-astra` | El más capaz |
+  | `gpt-6.2-sol` | Uso diario |
+  | `gpt-6.1-terra` | Visual |
+  | `gpt-6-luna` | Barato |
+
+- Dos hallazgos prácticos:
+  - Orca lanzó a Codex en **modo YOLO**, sin sandbox ni aprobaciones, por su configuración de permisos de agentes. Por eso el revisor se lanza **fuera de Orca**, con `codex exec -s read-only`.
+  - En Windows, el sandbox de solo lectura de Codex **bloquea todos los comandos**, incluso los de lectura. Por eso el material de la revisión va **dentro del encargo**, por stdin.
+
+### Cuatro rondas de revisión independiente (28 y 29-nov)
+
+| Ronda | Revisor | Veredicto | Informe |
+|---|---|---|---|
+| 1 | Codex `gpt-6.2-astra`, high, solo lectura | Solo un piloto limitado (3 críticos, 13 importantes) | [informe](revision/2026-11-28-informe-codex.md) |
+| 2 | Claude Opus 5.5, max, segunda cuenta, escritura bloqueada | NO LISTO (2 críticos, 7 importantes) | [informe](revision/2026-11-28-informe-ronda2-claude.md) |
+| 3 | Codex `gpt-6.2-astra`, high | NO LISTO (2 bloqueantes, más finos) | [informe](revision/2026-11-28-informe-ronda3-codex.md) |
+| 4 | Claude Opus 5.5, max, segunda cuenta | **LISTO CON CAMBIOS MENORES, sin bloqueantes** | [informe](revision/2026-11-29-informe-ronda4-claude.md) |
+
+Todas las correcciones están aplicadas. Las más importantes:
+
+- **Permisos:** el lanzador impone los permisos de cada papel (un subagente hereda los de quien lo lanza). Lo crítico va en la **configuración gestionada de Claude**, que nada puede anular.
+- **Puertas:** son **PR de GitHub** que solo tú apruebas y fusionas, **desde el celular**. Las de Orca solo avisan.
+- **GitHub:** la identidad del bot es una **GitHub App**, más otra App que publica las releases. Tres rulesets (A: revisión, B: quién fusiona, C: releases) y seis pruebas de merge.
+- **Ejecución aislada:** el código del proyecto corre solo en el **ejecutor Docker**, nunca en Windows con tu usuario.
+- **TDD:** el ejecutor lo comprueba desde el historial de commits. El commit `test:` falla y el `feat:` siguiente no toca tests.
+- **Piloto mínimo:** perfil CLI, un escritor (Claude) y un revisor (Codex), con su propia guía en [PILOTO.md](PILOTO.md).
+
+Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPARACION.md).
+
+### Decisiones tomadas
+
+| Decisión | Valor |
+|---|---|
+| D6, dónde viven los repos | **Públicos**, en la cuenta personal |
+| D13, ejecutor | **Docker** |
+| Quién fusiona | **Tú**, en GitHub, desde el celular |
+| Estado TDD | Local (`.flujo/estado.json` no se versiona); la evidencia la produce el ejecutor |
+| Release del perfil CLI | Tag `vX.Y.Z` con su wheel y su atestación, publicada solo por la App publicadora |
+
+### Repositorio
+
+- Público en https://github.com/Angelsit0/flujo-proyectos-kit, rama `main`.
+- Antes de hacerlo público, el historial se reemplazó por un commit limpio, porque los commits viejos tenían datos personales y de proyectos externos. El historial completo quedó **solo en tu PC**, en la etiqueta local `respaldo-historial-privado-2026-11-29`. Esa etiqueta **no se sube**: `git push` sin `--tags`.
+
+## 3. Lo que falta, en orden
+
+### A. Preparación (paso 0), lo haces tú con guía
+
+| # | Qué | Estado |
+|---|---|---|
+| 1 | Orca: **Settings → Agents → Agent Permissions → Manual**, sin argumentos personalizados por agente | ⏳ |
+| 2 | **Docker Desktop encendido**: el ícono dice "Engine running" | ⚠️ Instalado; el motor estaba apagado al cerrar |
+| 3 | GitHub Mobile en el celular | ✅ |
+| 4 | Repos públicos (D6) | ✅ El del kit. El de prueba se crea en el paso 0 |
+| 5 | Subir CODEOWNERS y un CI mínimo con el check `flujo` a cada repo, y dejar que corra una vez | ⏳ Con guía |
+| 6 | Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas solo en los dos repos | ⏳ Con guía |
+| 7 | Crear los rulesets A, B y C y probarlos con un PR de ensayo | ⏳ Con guía |
+| 8 | Configuración gestionada de Claude (`C:\Program Files\ClaudeCode\managed-settings.json`) | ⏳ Con guía; pide permisos de administrador |
+| 9 | Al final, cerrar tu sesión de GitHub en la PC (gh, Git Credential Manager, navegadores incluido el de Orca, VS Code) | ⏳ Último paso |
+
+El orden exacto está en [PILOTO.md §1](PILOTO.md) y [DISENO-KIT §10, paso 0](DISENO-KIT.md#10-cómo-se-construirá-el-kit-después-de-la-revisión).
+
+### B. Construcción del piloto (cuando digas "construye el piloto")
+
+1. **Spec del kit** con Spec Kit (Opus high) → revisión de Codex → la apruebas en su PR (puerta 1).
+2. **Guardias** con TDD y canarios con el agente real.
+3. **Lanzador** `flujo revisar`.
+4. Plantilla del perfil CLI y `flujo nuevo`.
+5. Preset y extensión de Spec Kit.
+6. **Prueba de punta a punta** en el repo de prueba, con las pruebas de merge, un reintento y una release revertida.
+
+## 4. Cómo retomar mañana
+
+1. Abre Orca en `C:\Users\Angel Gabriel\orca\projects\kit-proyectos` y empieza una sesión de Claude.
+2. Pídele: **"lee docs/ESTADO.md y sigamos"**.
+3. Ten Docker Desktop abierto.
+
+**Cómo se lanzaron las revisiones**, por si hace falta otra ronda:
+
+- **Codex** (solo lectura, con los documentos dentro del encargo):
+
+  ```bash
+  codex exec -m gpt-6.2-astra -c model_reasoning_effort="high" -s read-only -o informe.md - < encargo.md
+  ```
+
+  Fuera de un repo git, agrega `--skip-git-repo-check`.
+
+- **Claude con la segunda cuenta** (su sesión está en `~/.claude`), con la escritura bloqueada:
+
+  ```bash
+  CLAUDE_CONFIG_DIR="$HOME/.claude" claude -p --model claude-opus-5-5 --effort max --permission-mode default \
+    --allowedTools Read Grep Glob WebSearch WebFetch "Bash(git show:*)" "Bash(git log:*)" "Bash(git diff:*)" \
+    --disallowedTools Write Edit NotebookEdit PowerShell --output-format text < encargo.md > informe.md
+  ```
+
+- El encargo base está en [revision/ENCARGO-REVISION.md](revision/ENCARGO-REVISION.md). Las rondas siguientes agregan la historia de las anteriores y un criterio de corte: bloqueante solo si el piloto lo haría mal **sin que lo detecten** sus propias pruebas.
+
+**Cuidados:**
+
+- La PC se quedó sin memoria una vez durante una revisión y Claude Code cortó el proceso. Cierra lo que no uses antes de lanzar una revisión larga.
+- Tu sesión de `gh` sigue iniciada en esta PC. Se cierra en el último paso de la preparación, no antes: hace falta para crear el repo de prueba y las Apps.
