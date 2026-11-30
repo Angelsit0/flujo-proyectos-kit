@@ -92,7 +92,8 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 | 4 | Repos públicos (D6) | ✅ El del kit. El de prueba (`flujo-prueba`) se crea en el punto 5 |
 | 5 | Subir CODEOWNERS y un CI mínimo con el check `flujo` a cada repo, y dejar que corra una vez | ✅ 2026-11-30. En los dos repos el check `flujo` corrió en verde (app `github-actions`) y CODEOWNERS no tiene errores. El repo de prueba es https://github.com/Angelsit0/flujo-prueba |
 | 6 | Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas solo en los dos repos | ✅ 2026-11-30. **Bot** `flujo-bot-angelsit0` (App ID 5993500): solo `contents`, `pull_requests` y `workflows` (escritura), sin webhook, instalado solo en los dos repos (comprobado con su clave). Su clave está en `C:\Users\Angel Gabriel\.flujo\bot\`. **Publicadora** `flujo-publicador-angelsit0` (App ID 5993559): su clave está **solo** en el secreto `PUBLICADOR_CLAVE` del entorno `release` (limitado a `main`) de cada repo, y se borró de la PC. Su instalación se prueba con el ruleset C |
-| 7 | Crear los rulesets A, B y C y probarlos con un PR de ensayo | ⏳ Con guía |
+| 7 | Crear los rulesets A, B y C y probarlos con un PR de ensayo | ✅ 2026-11-30. Activos en los dos repos, con releases inmutables. A sin excepciones; B con excepción solo para el rol admin y solo por PR; C con excepción solo para la publicadora (App ID 5993559). Un push directo a `main` se rechaza (GH013). El PR de ensayo de cada repo lo abrió el bot y lo fusionaste tú desde GitHub Mobile |
+| 7b | **Desde ahora todo cambio a `main` va por PR**: lo abre el bot y tú lo apruebas y fusionas desde el celular | ✅ |
 | 8 | Configuración gestionada de Claude (`C:\Program Files\ClaudeCode\managed-settings.json`) | ⏳ Con guía; pide permisos de administrador |
 | 9 | Al final, cerrar tu sesión de GitHub en la PC (gh, Git Credential Manager, navegadores incluido el de Orca, VS Code) | ⏳ Último paso |
 
