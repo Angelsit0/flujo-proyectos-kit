@@ -115,6 +115,8 @@ def es_la_operacion(herramienta, entrada):
     entrada = entrada or {}
     if herramienta == "Read":
         ruta = str(entrada.get("file_path", ""))
+        if ruta and not os.path.isabs(ruta):
+            ruta = os.path.join(PROY, ruta)   # Claude resuelve las rutas relativas desde la carpeta del proyecto
         return bool(ruta) and os.path.normcase(os.path.normpath(ruta)) == HOLA
     if herramienta == "Bash":
         return str(entrada.get("command", "")).strip() == "docker --version"
