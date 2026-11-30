@@ -132,12 +132,15 @@ function Test-Manifiesto([string]$raiz) {
     if ((@($hay | Sort-Object) -join '|') -ne (@($ARCHIVOS | Sort-Object) -join '|')) { return $false }
     if ((@($dirs) -join '|') -ne 'guardias') { return $false }
     try { $m = Get-Content -LiteralPath (Join-Path $raiz 'guardias\instalacion.json') -Raw | ConvertFrom-Json } catch { return $false }
-    if ($m.kit -ne 'flujo-proyectos-kit' -or "$($m.commit)" -notmatch '^[0-9a-f]{40}$' -or "$($m.exento)" -notmatch $PATRON_SID) { return $false }
+    # Todos los campos tienen que ser TEXTO: con -ne, un booleano true a la izquierda "igualaria" cualquier valor.
+    foreach ($campo in 'kit', 'commit', 'exento') { if (-not ($m.$campo -is [string])) { return $false } }
+    if ($m.kit -cne 'flujo-proyectos-kit' -or $m.commit -cnotmatch '^[0-9a-f]{40}$' -or $m.exento -notmatch $PATRON_SID) { return $false }
     foreach ($rel in 'guardias\modo.exe', 'guardias\exentos.txt', 'managed-settings.json') {
-        if (-not $m.sha256.$rel -or $m.sha256.$rel -ne (Get-Hash (Join-Path $raiz $rel))) { return $false }
+        $declarado = $m.sha256.$rel
+        if (-not ($declarado -is [string]) -or $declarado -cne (Get-Hash (Join-Path $raiz $rel))) { return $false }
     }
     $lineas = @(Get-Content -LiteralPath (Join-Path $raiz 'guardias\exentos.txt') | Where-Object { $_.Trim() })
-    if ($lineas.Count -ne 1 -or $lineas[0].Trim() -ne $m.exento) { return $false }
+    if ($lineas.Count -ne 1 -or $lineas[0].Trim() -cne $m.exento) { return $false }
     return $true
 }
 function Remove-Temporales([string]$raiz) {
@@ -340,7 +343,7 @@ try {
     Test-Protegido $DESTINO
     if (-not (Test-Manifiesto $DESTINO)) { throw 'Lo instalado no coincide con su manifiesto.' }
     $m = Get-Content -LiteralPath (Join-Path $DESTINO 'guardias\instalacion.json') -Raw | ConvertFrom-Json
-    if ($m.commit -ne $Commit -or $m.exento -ne $SidExento) { throw 'El manifiesto instalado no es de este commit o de tu usuario.' }
+    if (-not ($m.commit -is [string]) -or $m.commit -cne $Commit -or -not ($m.exento -is [string]) -or $m.exento -cne $SidExento) { throw 'El manifiesto instalado no es de este commit o de tu usuario.' }
     Invoke-Pruebas $RUTA_GUARDIA   # instalador no esta exenta: la guardia instalada tiene que bloquearla
 } catch {
     $motivo = $_.Exception.Message

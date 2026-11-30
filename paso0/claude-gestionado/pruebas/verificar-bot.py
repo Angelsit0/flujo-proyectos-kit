@@ -61,11 +61,15 @@ try:
     if not isinstance(config, dict) or "url" not in config:
         estado_hook = "indeterminado (respuesta 200 sin el campo url)"
         problemas.append("no se pudo determinar el webhook: la respuesta no trae el campo url")
-    elif config["url"]:
+    elif config["url"] == "":
+        estado_hook = "configurado con URL vacia (200)"
+    elif isinstance(config["url"], str):
         estado_hook = f"configurado CON URL {config['url']}"
         problemas.append(f"el webhook tiene URL configurada: {config['url']}")
     else:
-        estado_hook = "configurado con URL vacia (200)"
+        # false, 0, [] u otro valor que no sea texto: no se da por vacio.
+        estado_hook = f"indeterminado (url no es texto: {config['url']!r})"
+        problemas.append(f"no se pudo determinar el webhook: url = {config['url']!r}")
 except urllib.error.HTTPError as e:
     if e.code == 404:
         estado_hook = "sin configuracion de webhook (GitHub responde 404)"

@@ -64,7 +64,7 @@
   - un fallo inducido en cada uno de los 4 archivos: quedan **exactamente** los archivos anteriores, comprobados por hash, y se retira la marca;
   - un bloqueo que **persiste** durante la restauración: falla, lo avisa y **deja la marca puesta**;
   - una primera instalación normal, y otra cuya verificación falla: se retira por completo. **Hallazgo:** en PowerShell 5.1, `[IO.File]::Replace(..., $null)` falla, porque `$null` llega como `""`. Por eso el instalador usa `NullString`.
-- **Los bloques del README, ejecutados de verdad** (`pruebas/probar-bloques-readme.py`): 11 de 11. Corre los bloques **literales** sin administrador, sustituyendo solo la identidad, `icacls /setowner` y las rutas de `Program Files`. Cubre la instalación (A1–A4 y el rechazo de un commit fuera de `main`), la recuperación (los dos casos y tres marcas o respaldos inválidos), el paso 8c.2 (verificador descargado de GitHub) y el 8c.4 (traspaso con perfil limpio, con huella equivocada y con una carpeta que otros pueden leer). **Hallazgos:** `h` es un alias de `Get-History` en PowerShell 5.1, y los alias le ganan a las funciones; por eso todas las funciones de los bloques se llaman `Flujo-…`. Además, los perfiles y `%TEMP%` traen una ACE de OWNER RIGHTS (`S-1-3-4`), que ahora está en las listas cerradas, porque el dueño ya se comprueba aparte.
+- **Los bloques del README, ejecutados de verdad** (`pruebas/probar-bloques-readme.py`): 16 de 16, más la limpieza comprobada. Corre los bloques **literales** sin administrador y **sin la clave real**: sustituye solo la identidad, `icacls`, las rutas de `Program Files` y la clave, que es ficticia. El verificador sí se descarga de GitHub, pero lo ejecuta un sustituto local. Cubre la instalación (A1–A4 y el rechazo de un commit fuera de `main`), la recuperación (los dos casos y seis marcas o respaldos inválidos, incluidos un `commit` y un hash puestos como `true`), el paso 8c.2 y el 8c.4 (perfil limpio, huella equivocada, carpeta que otros pueden leer y un `flujo-bot.pem` ajeno que ya existía y queda intacto). **Hallazgos:** en PowerShell 5.1, `h` es un alias de `Get-History` y los alias le ganan a las funciones, así que todas las funciones de los bloques se llaman `Flujo-…`. Con `-ne`, PowerShell convierte el lado derecho al tipo del izquierdo: un `true` en el manifiesto "igualaba" cualquier hash. Ahora todo campo tiene que ser texto y se compara de forma exacta. Además, los perfiles y `%TEMP%` traen una ACE de OWNER RIGHTS (`S-1-3-4`), que se admite en los permisos pero no como dueño.
 - **Permisos por lista cerrada:** una concesión de escritura a un SID cualquiera, o un dueño que no sea Administradores, SYSTEM o TrustedInstaller, se detecta. Administradores con control total y Usuarios con lectura y ejecución, no.
 
 ## Instalar
@@ -226,9 +226,10 @@ function Flujo-Valida([string]$raiz) {
   # Inventario exacto (archivos y carpetas, incluidos ocultos), manifiesto completo con sus hashes y un solo SID exento; sin enlaces; duenos y escritores de la lista cerrada.
   if ((@(Flujo-Relativos $raiz | Sort-Object) -join '|') -ne (@(@($archivos) + 'guardias' | Sort-Object) -join '|')) { return "inventario de $raiz distinto del esperado" }
   $m = Get-Content -LiteralPath (Join-Path $raiz 'guardias\instalacion.json') -Raw | ConvertFrom-Json
-  if ($m.kit -ne 'flujo-proyectos-kit' -or "$($m.commit)" -notmatch '^[0-9a-f]{40}$' -or "$($m.exento)" -notmatch '^S-1-5-21-\d+-\d+-\d+-\d+$') { return "manifiesto de $raiz no valido" }
-  foreach ($a in 'guardias\modo.exe', 'guardias\exentos.txt', 'managed-settings.json') { if (-not $m.sha256.$a -or $m.sha256.$a -ne (Get-FileHash -LiteralPath (Join-Path $raiz $a)).Hash) { return "$a de $raiz no coincide con su manifiesto" } }
-  $l = @(Get-Content -LiteralPath (Join-Path $raiz 'guardias\exentos.txt') | Where-Object { $_.Trim() }); if ($l.Count -ne 1 -or $l[0].Trim() -ne $m.exento) { return "exentos.txt de $raiz no es el del manifiesto" }
+  foreach ($campo in 'kit', 'commit', 'exento') { if (-not ($m.$campo -is [string])) { return "manifiesto de $raiz no valido (campo $campo no es texto)" } }
+  if ($m.kit -cne 'flujo-proyectos-kit' -or $m.commit -cnotmatch '^[0-9a-f]{40}$' -or $m.exento -notmatch '^S-1-5-21-\d+-\d+-\d+-\d+$') { return "manifiesto de $raiz no valido" }
+  foreach ($a in 'guardias\modo.exe', 'guardias\exentos.txt', 'managed-settings.json') { $dec = $m.sha256.$a; if (-not ($dec -is [string]) -or $dec -cne (Get-FileHash -LiteralPath (Join-Path $raiz $a)).Hash) { return "$a de $raiz no coincide con su manifiesto" } }
+  $l = @(Get-Content -LiteralPath (Join-Path $raiz 'guardias\exentos.txt') | Where-Object { $_.Trim() }); if ($l.Count -ne 1 -or $l[0].Trim() -cne $m.exento) { return "exentos.txt de $raiz no es el del manifiesto" }
   foreach ($i in @(Get-Item -LiteralPath $raiz -Force) + @(Get-ChildItem -LiteralPath $raiz -Recurse -Force)) {
     if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { return "$($i.FullName) es un enlace" }
     if ($duenos -notcontains $i.GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value) { return "$($i.FullName) tiene un dueno no confiable" }
@@ -255,7 +256,10 @@ try {
     $man = Join-Path $d 'guardias\instalacion.json'
     if (Test-Path -LiteralPath $man) {
       $cm = (Get-Content -LiteralPath $man -Raw | ConvertFrom-Json).commit
-      if ($cm -ne $commitMarca) { throw "Lo instalado es del commit $cm y la marca habla de $($commitMarca): revisa a mano." }
+      # Tiene que ser TEXTO de 40 hex e igual a la marca. (Con -ne, un booleano true a la izquierda "igualaria" cualquier SHA.)
+      if (-not ($cm -is [string]) -or $cm -notmatch '^[0-9a-f]{40}$' -or -not [string]::Equals($cm, $commitMarca, [StringComparison]::Ordinal)) {
+        throw "Lo instalado declara el commit '$cm' y la marca habla de $($commitMarca): revisa a mano."
+      }
     }
     if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }
     if (Test-Path -LiteralPath $d) { throw "No se pudo retirar $d (algun archivo bloqueado). Cierra Claude en todas las sesiones y repite." }
@@ -364,17 +368,23 @@ El verificador siempre se descarga **de GitHub, en el commit aprobado** (el SHA 
    foreach ($r in (Join-Path $env:USERPROFILE '.flujo'), $dest) { if (-not (Test-Path -LiteralPath $r)) { New-Item -ItemType Directory -Path $r | Out-Null } }
    foreach ($r in (Join-Path $env:USERPROFILE '.flujo'), $dest) { $p = Flujo-Abierto $r; if ($p) { throw "Antes de escribir la clave: $p" } }
    $k = Join-Path $dest 'flujo-bot.pem'
-   $creado = $false
+   $creado = $false; $fs = $null
    try {
-     # 1) Crear el archivo VACIO en exclusiva: falla si ya existe (nunca se reutiliza uno ajeno).
-     $fs = [IO.File]::Open($k, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None); $fs.Dispose()
-     $creado = $true
-     # 2) Revisar dueno y permisos ANTES de escribir el primer byte de la clave.
-     $p = Flujo-Abierto $k; if ($p) { throw "Antes de escribir la clave: $p" }
-     # 3) Escribir la clave sobre ese mismo archivo y comprobar la huella.
+     # 1) Huella de la clave de la bandeja, en memoria, ANTES de crear nada.
      $bytes = [IO.File]::ReadAllBytes($f)
-     $fs = [IO.File]::Open($k, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::None)
-     try { $fs.SetLength(0); $fs.Write($bytes, 0, $bytes.Length) } finally { $fs.Dispose() }
+     $sha = [Security.Cryptography.SHA256]::Create(); $hb = -join ($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('X2') }); $sha.Dispose()
+     if ($hb -ne $huella.Trim().ToUpper()) { throw 'La clave de la bandeja no coincide con la huella.' }
+     # 2) Crear el archivo VACIO en exclusiva (falla si ya existe) y MANTENERLO abierto hasta terminar de escribir.
+     $fs = New-Object IO.FileStream($k, [IO.FileMode]::CreateNew, [Security.AccessControl.FileSystemRights]'Write, ReadPermissions', [IO.FileShare]::None, 4096, [IO.FileOptions]::WriteThrough)
+     $creado = $true
+     # 3) Dueno y permisos leidos del MISMO objeto abierto, antes del primer byte de la clave.
+     $sec = $fs.GetAccessControl()
+     if ($sec.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $yo) { throw 'Antes de escribir la clave: el archivo creado no es tuyo.' }
+     $otros = @($sec.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Allow' -and $permitidos -notcontains $_.IdentityReference.Value })
+     if ($otros) { throw ('Antes de escribir la clave: tambien lo podrian leer ' + (($otros | ForEach-Object { $_.IdentityReference.Value }) -join ', ')) }
+     # 4) Escribir la clave por ese mismo objeto y cerrarlo.
+     $fs.Write($bytes, 0, $bytes.Length); $fs.Flush(); $fs.Dispose(); $fs = $null
+     # 5) Comprobar desde fuera: huella, dueno y permisos del archivo ya escrito.
      if ((Get-FileHash -LiteralPath $k).Hash -ne $huella.Trim().ToUpper()) { throw 'La copia no coincide con la huella.' }
      $p = Flujo-Abierto $k; if ($p) { throw $p }
      # 4) Verificador del commit aprobado, descargado de GitHub.
@@ -385,6 +395,8 @@ El verificador siempre se descarga **de GitHub, en el commit aprobado** (el SHA 
      Remove-Item -LiteralPath $v -Force
      if ($codigo -ne 0) { throw 'El verificador no termino en OK.' }
    } catch {
+     # Limpieza ligada al objeto creado: si sigue abierto, se vacia por ese mismo objeto antes de cerrarlo.
+     if ($fs) { try { $fs.SetLength(0) } catch { }; $fs.Dispose() }
      # Solo se borra el archivo que creo ESTA ejecucion.
      if ($creado -and (Test-Path -LiteralPath $k)) { Remove-Item -LiteralPath $k -Force }
      throw "Traspaso fallido; $(if ($creado) { 'se borro la copia de agentes' } else { 'no se toco nada en agentes' }) y el original sigue intacto. Motivo: $($_.Exception.Message)"
