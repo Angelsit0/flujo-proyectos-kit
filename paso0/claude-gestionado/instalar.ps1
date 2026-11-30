@@ -217,7 +217,7 @@ if (Test-Path -LiteralPath $MARCA) {
 if (Test-Path -LiteralPath "$MARCA.tmp") { Remove-Item -LiteralPath "$MARCA.tmp" -Force }
 
 # --- 2. La copia ------------------------------------------------------------------------------
-if ($Commit -notmatch '^[0-9a-f]{40}$') { throw 'Pasa el SHA COMPLETO del commit (40 caracteres, en minusculas).' }
+if ($Commit -cnotmatch '^[0-9a-f]{40}$') { throw 'Pasa el SHA COMPLETO del commit (40 caracteres, en minusculas).' }
 $aqui = $PSScriptRoot
 $repo = (Resolve-Path -LiteralPath (Join-Path $aqui '..\..')).Path
 if ((Split-Path -Parent $repo) -ne $env:ProgramFiles -or (Split-Path -Leaf $repo) -notlike 'flujo-instalador-*') {

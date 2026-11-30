@@ -64,7 +64,7 @@
   - un fallo inducido en cada uno de los 4 archivos: quedan **exactamente** los archivos anteriores, comprobados por hash, y se retira la marca;
   - un bloqueo que **persiste** durante la restauración: falla, lo avisa y **deja la marca puesta**;
   - una primera instalación normal, y otra cuya verificación falla: se retira por completo. **Hallazgo:** en PowerShell 5.1, `[IO.File]::Replace(..., $null)` falla, porque `$null` llega como `""`. Por eso el instalador usa `NullString`.
-- **Los bloques del README, ejecutados de verdad** (`pruebas/probar-bloques-readme.py`): 16 de 16, más la limpieza comprobada. Corre los bloques **literales** sin administrador y **sin la clave real**: sustituye solo la identidad, `icacls`, las rutas de `Program Files` y la clave, que es ficticia. El verificador sí se descarga de GitHub, pero lo ejecuta un sustituto local. Cubre la instalación (A1–A4 y el rechazo de un commit fuera de `main`), la recuperación (los dos casos y seis marcas o respaldos inválidos, incluidos un `commit` y un hash puestos como `true`), el paso 8c.2 y el 8c.4 (perfil limpio, huella equivocada, carpeta que otros pueden leer y un `flujo-bot.pem` ajeno que ya existía y queda intacto). **Hallazgos:** en PowerShell 5.1, `h` es un alias de `Get-History` y los alias le ganan a las funciones, así que todas las funciones de los bloques se llaman `Flujo-…`. Con `-ne`, PowerShell convierte el lado derecho al tipo del izquierdo: un `true` en el manifiesto "igualaba" cualquier hash. Ahora todo campo tiene que ser texto y se compara de forma exacta. Además, los perfiles y `%TEMP%` traen una ACE de OWNER RIGHTS (`S-1-3-4`), que se admite en los permisos pero no como dueño.
+- **Los bloques del README, ejecutados de verdad** (`pruebas/probar-bloques-readme.py`): 17 de 17, más la limpieza comprobada. Corre los bloques **literales** sin administrador y **sin la clave real**: sustituye solo la identidad, `icacls`, las rutas de `Program Files` y la clave, que es ficticia. El verificador sí se descarga de GitHub, pero lo ejecuta un sustituto local. Cubre la instalación (A1–A4 y el rechazo de un commit fuera de `main`), la recuperación (los dos casos y siete marcas o respaldos inválidos, incluidos un `commit` y un hash puestos como `true`), el paso 8c.2 y el 8c.4 (perfil limpio; rechazo del verificador **después** de copiar, donde la copia propia se vacía por el mismo archivo abierto y se borra; huella equivocada; carpeta que otros pueden leer; y un `flujo-bot.pem` ajeno que ya existía y queda intacto). **Hallazgos:** en PowerShell 5.1, `h` es un alias de `Get-History` y los alias le ganan a las funciones, así que todas las funciones de los bloques se llaman `Flujo-…`. Con `-ne`, PowerShell convierte el lado derecho al tipo del izquierdo: un `true` en el manifiesto "igualaba" cualquier hash. Ahora todo campo tiene que ser texto y se compara de forma exacta. Además, los perfiles y `%TEMP%` traen una ACE de OWNER RIGHTS (`S-1-3-4`), que se admite en los permisos pero no como dueño.
 - **Permisos por lista cerrada:** una concesión de escritura a un SID cualquiera, o un dueño que no sea Administradores, SYSTEM o TrustedInstaller, se detecta. Administradores con control total y Usuarios con lectura y ejecución, no.
 
 ## Instalar
@@ -107,7 +107,7 @@ $inst = Get-LocalUser -Name 'instalador' -ErrorAction SilentlyContinue
 if (-not $inst -or $yo.User.Value -ne $inst.SID.Value) { throw "Esto se corre en la cuenta LOCAL 'instalador' (estas como $($yo.Name))." }
 if (-not ([Security.Principal.WindowsPrincipal]$yo).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Abre PowerShell como administrador.' }
 if (-not [Environment]::Is64BitProcess) { throw 'Usa Windows PowerShell de 64 bits.' }
-if ($c -notmatch '^[0-9a-f]{40}$') { throw 'Pega el SHA COMPLETO (40 caracteres, en minusculas).' }
+if ($c -cnotmatch '^[0-9a-f]{40}$') { throw 'Pega el SHA COMPLETO (40 caracteres, en minusculas).' }
 # Lista cerrada: solo Administradores, SYSTEM y TrustedInstaller pueden ser duenos o escribir.
 $duenos = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')   # los unicos duenos admitidos
 $ok = $duenos + 'S-1-3-4'   # quien puede tener permisos de escritura: los mismos mas OWNER RIGHTS (= el dueno, ya comprobado)
@@ -251,13 +251,13 @@ try {
     # Caso 2: no habia nada antes. Se retira todo lo instalado, pero solo si la marca es de una
     # instalacion real (commit= valido) y, si el destino tiene manifiesto, es de ese mismo commit.
     $lc = @(Get-Content -LiteralPath $marca | Where-Object { $_ -like 'commit=*' })
-    if ($lc.Count -ne 1 -or $lc[0].Substring(7).Trim() -notmatch '^[0-9a-f]{40}$') { throw 'La marca no tiene UNA linea commit= valida: revisa a mano.' }
+    if ($lc.Count -ne 1 -or $lc[0].Substring(7).Trim() -cnotmatch '^[0-9a-f]{40}$') { throw 'La marca no tiene UNA linea commit= valida: revisa a mano.' }
     $commitMarca = $lc[0].Substring(7).Trim()
     $man = Join-Path $d 'guardias\instalacion.json'
     if (Test-Path -LiteralPath $man) {
       $cm = (Get-Content -LiteralPath $man -Raw | ConvertFrom-Json).commit
       # Tiene que ser TEXTO de 40 hex e igual a la marca. (Con -ne, un booleano true a la izquierda "igualaria" cualquier SHA.)
-      if (-not ($cm -is [string]) -or $cm -notmatch '^[0-9a-f]{40}$' -or -not [string]::Equals($cm, $commitMarca, [StringComparison]::Ordinal)) {
+      if (-not ($cm -is [string]) -or $cm -cnotmatch '^[0-9a-f]{40}$' -or -not [string]::Equals($cm, $commitMarca, [StringComparison]::Ordinal)) {
         throw "Lo instalado declara el commit '$cm' y la marca habla de $($commitMarca): revisa a mano."
       }
     }
@@ -327,7 +327,7 @@ El verificador siempre se descarga **de GitHub, en el commit aprobado** (el SHA 
    $huella = 'PEGA_AQUI_LA_HUELLA_ANOTADA'
    $sidAg = (Get-LocalUser -Name 'agentes').SID.Value
    $man = Get-Content 'C:\Program Files\ClaudeCode\guardias\instalacion.json' -Raw | ConvertFrom-Json
-   if ($sidAg -ne $man.agentes) { throw "El SID de 'agentes' ($sidAg) no es el de la instalacion ($($man.agentes))." }
+   if (-not ($man.agentes -is [string]) -or $sidAg -cne $man.agentes) { throw "El SID de 'agentes' ($sidAg) no es el de la instalacion ($($man.agentes))." }
    $ic = "$env:SystemRoot\System32\icacls.exe"
    $b = "$env:ProgramFiles\flujo-traspaso-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
    New-Item -ItemType Directory -Path $b | Out-Null
@@ -374,32 +374,45 @@ El verificador siempre se descarga **de GitHub, en el commit aprobado** (el SHA 
      $bytes = [IO.File]::ReadAllBytes($f)
      $sha = [Security.Cryptography.SHA256]::Create(); $hb = -join ($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('X2') }); $sha.Dispose()
      if ($hb -ne $huella.Trim().ToUpper()) { throw 'La clave de la bandeja no coincide con la huella.' }
-     # 2) Crear el archivo VACIO en exclusiva (falla si ya existe) y MANTENERLO abierto hasta terminar de escribir.
-     $fs = New-Object IO.FileStream($k, [IO.FileMode]::CreateNew, [Security.AccessControl.FileSystemRights]'Write, ReadPermissions', [IO.FileShare]::None, 4096, [IO.FileOptions]::WriteThrough)
+     # 2) Crear el archivo VACIO en exclusiva (falla si ya existe) y MANTENERLO abierto hasta terminar TODO.
+     #    Mientras este abierto, nadie puede renombrarlo ni borrarlo (no se comparte 'Delete'); otros solo pueden leerlo.
+     $fs = New-Object IO.FileStream($k, [IO.FileMode]::CreateNew, [Security.AccessControl.FileSystemRights]'Read, Write, ReadPermissions', [IO.FileShare]::Read, 4096, [IO.FileOptions]::WriteThrough)
      $creado = $true
      # 3) Dueno y permisos leidos del MISMO objeto abierto, antes del primer byte de la clave.
      $sec = $fs.GetAccessControl()
      if ($sec.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $yo) { throw 'Antes de escribir la clave: el archivo creado no es tuyo.' }
      $otros = @($sec.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Allow' -and $permitidos -notcontains $_.IdentityReference.Value })
      if ($otros) { throw ('Antes de escribir la clave: tambien lo podrian leer ' + (($otros | ForEach-Object { $_.IdentityReference.Value }) -join ', ')) }
-     # 4) Escribir la clave por ese mismo objeto y cerrarlo.
-     $fs.Write($bytes, 0, $bytes.Length); $fs.Flush(); $fs.Dispose(); $fs = $null
-     # 5) Comprobar desde fuera: huella, dueno y permisos del archivo ya escrito.
-     if ((Get-FileHash -LiteralPath $k).Hash -ne $huella.Trim().ToUpper()) { throw 'La copia no coincide con la huella.' }
+     # 4) Escribir la clave por ese mismo objeto y releerla por el mismo objeto para comprobar la huella.
+     $fs.Write($bytes, 0, $bytes.Length); $fs.Flush()
+     $fs.Position = 0; $sha = [Security.Cryptography.SHA256]::Create(); $hw = -join ($sha.ComputeHash($fs) | ForEach-Object { $_.ToString('X2') }); $sha.Dispose()
+     if ($hw -ne $huella.Trim().ToUpper()) { throw 'La copia no coincide con la huella.' }
      $p = Flujo-Abierto $k; if ($p) { throw $p }
-     # 4) Verificador del commit aprobado, descargado de GitHub.
+     # 5) Verificador del commit aprobado, descargado de GitHub. Lee la clave por su ruta mientras sigue abierta.
      $v = Join-Path $env:TEMP ('verificar-bot-' + [guid]::NewGuid().ToString('N') + '.py')
      Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/Angelsit0/flujo-proyectos-kit/$c/paso0/claude-gestionado/pruebas/verificar-bot.py" -OutFile $v
      uv run --no-project --with "pyjwt[crypto]" python -I $v $k
      $codigo = $LASTEXITCODE
      Remove-Item -LiteralPath $v -Force
      if ($codigo -ne 0) { throw 'El verificador no termino en OK.' }
+     # 6) Todo bien: recien ahora se cierra.
+     $fs.Dispose(); $fs = $null
    } catch {
-     # Limpieza ligada al objeto creado: si sigue abierto, se vacia por ese mismo objeto antes de cerrarlo.
-     if ($fs) { try { $fs.SetLength(0) } catch { }; $fs.Dispose() }
-     # Solo se borra el archivo que creo ESTA ejecucion.
-     if ($creado -and (Test-Path -LiteralPath $k)) { Remove-Item -LiteralPath $k -Force }
-     throw "Traspaso fallido; $(if ($creado) { 'se borro la copia de agentes' } else { 'no se toco nada en agentes' }) y el original sigue intacto. Motivo: $($_.Exception.Message)"
+     $motivo = $_.Exception.Message
+     $limpieza = 'no se toco nada en agentes'
+     if ($fs) {
+       # Limpieza ligada al objeto creado: se vacia por ese mismo objeto y se cierra.
+       try { $fs.SetLength(0); $fs.Flush() } catch { }
+       $fs.Dispose(); $fs = $null
+       # Se borra por ruta SOLO si lo que hay ahi sigue vacio (es el archivo que se acaba de vaciar).
+       $i = Get-Item -LiteralPath $k -Force -ErrorAction SilentlyContinue
+       if ($i -and $i.Length -eq 0) { Remove-Item -LiteralPath $k -Force; $limpieza = 'se borro la copia de agentes (ya vaciada)' }
+       elseif ($i) { $limpieza = "OJO: en $k hay un archivo que no es el creado por este bloque; no se toco, revisalo a mano" }
+       else { $limpieza = 'la copia de agentes ya no estaba' }
+     } elseif ($creado) {
+       $limpieza = "OJO: se creo $k pero no se pudo seguir; revisalo a mano"
+     }
+     throw "Traspaso fallido; $limpieza. El original sigue intacto. Motivo: $motivo"
    }
    "OK: clave en $k, con la huella correcta, solo para ti, SYSTEM y Administradores, y verificada contra GitHub."
    }

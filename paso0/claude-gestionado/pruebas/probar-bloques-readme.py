@@ -52,15 +52,19 @@ HUELLA_FICTICIA = hashlib.sha256(leer(FICTICIA, "rb")).hexdigest().upper()
 # Sustituto del verificador: exige que lo descargado sea verificar-bot.py del kit y "verifica" la clave ficticia.
 SUSTITUTO = os.path.join(BASE, "sustituto_verificador.py")
 escribir(SUSTITUTO, (
-    "import hashlib, sys\n"
+    "import hashlib, os, sys\n"
     "descargado, clave = sys.argv[1], sys.argv[2]\n"
-    "texto = open(descargado, encoding='utf-8').read()\n"
+    "with open(descargado, encoding='utf-8') as fh:\n"
+    "    texto = fh.read()\n"
     "if 'flujo-bot-angelsit0' not in texto or 'def llamar' not in texto:\n"
     "    print('lo descargado no es verificar-bot.py'); sys.exit(1)\n"
-    "datos = open(clave, 'rb').read()\n"
+    "with open(clave, 'rb') as fh:\n"
+    "    datos = fh.read()\n"
     "print('SHA256 del archivo de la clave: ' + hashlib.sha256(datos).hexdigest().upper())\n"
     "if b'clave ficticia de prueba' not in datos:\n"
     "    print('no es la clave ficticia'); sys.exit(1)\n"
+    "if os.environ.get('FALLAR_VERIFICADOR') == '1':\n"
+    "    print('(sustituto) rechazo simulado del verificador'); sys.exit(1)\n"
     "print('OK: (sustituto) verificador descargado y clave ficticia reconocida.')\n"))
 
 
@@ -214,7 +218,7 @@ try:
            cod == 0 and "OK:" in out and HUELLA_FICTICIA in out, out)
 
     # ---------- 5. Bloque de agentes (archivo exclusivo y abierto, permisos antes de escribir) ----------
-    def agentes(escenario, huella_usada, preparar_perfil, esperar_ok, comprobar):
+    def agentes(escenario, huella_usada, preparar_perfil, esperar_ok, comprobar, previo_extra=""):
         perfil = os.path.join(BASE, "perfil-" + re.sub(r"\W", "_", escenario)[:18]); os.makedirs(perfil)
         bandeja = os.path.join(BASE, "bandeja-" + re.sub(r"\W", "_", escenario)[:18]); os.makedirs(bandeja)
         f = os.path.join(bandeja, "bot.pem"); shutil.copy(FICTICIA, f)
@@ -224,13 +228,16 @@ try:
         b = sub(b, "$f = 'PEGA_AQUI_LA_RUTA_DE_LA_BANDEJA'", f"$f = '{f}'")
         b = sub(b, "$huella = 'PEGA_AQUI_LA_HUELLA_ANOTADA'", f"$huella = '{huella_usada}'")
         b = con_sustituto(b, "$k")
-        cod, out = correr("agentes_" + re.sub(r"\W", "_", escenario)[:30], b, f"$env:USERPROFILE = '{perfil}'")
+        cod, out = correr("agentes_" + re.sub(r"\W", "_", escenario)[:30], b, f"$env:USERPROFILE = '{perfil}'\n{previo_extra}")
         k = os.path.join(perfil, ".flujo", "bot", "flujo-bot.pem")
         ok = (cod == 0) == esperar_ok and comprobar(k, out)
         anotar("agentes: " + escenario, ok, out)
 
     agentes("perfil limpio", HUELLA_FICTICIA, lambda p: None, True,
             lambda k, o: os.path.exists(k) and leer(k, "rb") == leer(FICTICIA, "rb") and "OK: clave en" in o)
+    agentes("el verificador rechaza DESPUES de copiar: se vacia y se borra solo la copia propia", HUELLA_FICTICIA, lambda p: None, False,
+            lambda k, o: not os.path.exists(k) and "se borro la copia de agentes (ya vaciada)" in o,
+            "$env:FALLAR_VERIFICADOR = '1'")
     agentes("huella equivocada", "0" * 64, lambda p: None, False,
             lambda k, o: not os.path.exists(k) and "no se toco nada en agentes" in o)
 
