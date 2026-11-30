@@ -1,0 +1,32 @@
+# Herramientas externas del kit: de dónde salen, qué versión exacta se usa,
+# cuándo se revisó y quién la revisó (HERRAMIENTAS.md, regla de oro).
+# Una herramienta que no está aquí no se instala ni se usa en el kit.
+
+[specify-cli]
+fuente = "https://github.com/github/spec-kit"
+version = "v1.4.4"
+commit = "c8133f463a586879e3af6dfd2864beb8995a8764"
+instalacion = "uv tool install \"specify-cli @ git+https://github.com/github/spec-kit.git@c8133f463a586879e3af6dfd2864beb8995a8764\""
+revisado = "2026-11-30"
+revisor = "Claude Opus 5.5 (coordinador)"
+notas = "Probado en esta PC el 2026-11-27 con presets y extensiones. Existe v1.4.5; no se adopta sin revisarla."
+
+[gitleaks]
+fuente = "https://github.com/gitleaks/gitleaks"
+version = "v8.30.1"
+artefacto = "gitleaks_8.30.1_windows_x64.zip"
+sha256 = "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
+instalacion = "winget install --id Gitleaks.Gitleaks --exact --version 8.30.1"
+revisado = "2026-11-30"
+revisor = "Claude Opus 5.5 (coordinador)"
+notas = "SHA256 del manifiesto de winget cotejado con gitleaks_8.30.1_checksums.txt de la release oficial."
+
+[osv-scanner]
+fuente = "https://github.com/google/osv-scanner"
+version = "v2.7.1"
+artefacto = "osv-scanner_windows_amd64.exe"
+sha256 = "7121dcf420aefbbf89a7f0050c4d3094e079ff93afd334dfc96f16b02ec85800"
+instalacion = "winget install --id Google.OSVScanner --exact --version 2.7.1"
+revisado = "2026-11-30"
+revisor = "Claude Opus 5.5 (coordinador)"
+notas = "SHA256 del ejecutable instalado cotejado con el SHA256SUMS de la release oficial. v2 porque la v1 no lee uv.lock."

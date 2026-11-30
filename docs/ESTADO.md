@@ -1,6 +1,6 @@
 # Estado del kit y cómo retomar
 
-> Última actualización: 2026-11-29. Este archivo es el **punto de entrada para retomar el trabajo**: qué se hizo, dónde quedó y qué sigue. Se actualiza al cerrar cada sesión.
+> Última actualización: 2026-11-30. Este archivo es el **punto de entrada para retomar el trabajo**: qué se hizo, dónde quedó y qué sigue. Se actualiza al cerrar cada sesión.
 
 ## 1. En una frase
 
@@ -63,8 +63,12 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 
 | Decisión | Valor |
 |---|---|
+| D1, el flujo de FLUJO.md v3 | **Aprobado** (2026-11-30) |
+| D2, centro de mando | **Orca**, con los permisos de agentes en **Ask** (2026-11-30) |
 | D6, dónde viven los repos | **Públicos**, en la cuenta personal |
+| D12, identidad que abre los PR | **Dos GitHub Apps**: el bot y la publicadora (2026-11-30) |
 | D13, ejecutor | **Docker** |
+| Repo de prueba | `Angelsit0/flujo-prueba`, público |
 | Quién fusiona | **Tú**, en GitHub, desde el celular |
 | Estado TDD | Local (`.flujo/estado.json` no se versiona); la evidencia la produce el ejecutor |
 | Release del perfil CLI | Tag `vX.Y.Z` con su wheel y su atestación, publicada solo por la App publicadora |
@@ -80,11 +84,13 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 
 | # | Qué | Estado |
 |---|---|---|
-| 1 | Orca: **Settings → Agents → Agent Permissions → Manual**, sin argumentos personalizados por agente | ⏳ |
-| 2 | **Docker Desktop encendido**: el ícono dice "Engine running" | ⚠️ Instalado; el motor estaba apagado al cerrar |
-| 3 | GitHub Mobile en el celular | ✅ |
-| 4 | Repos públicos (D6) | ✅ El del kit. El de prueba se crea en el paso 0 |
-| 5 | Subir CODEOWNERS y un CI mínimo con el check `flujo` a cada repo, y dejar que corra una vez | ⏳ Con guía |
+| 1 | Orca: **Settings → Agents → Agent Permissions → Ask** (la opción que en los documentos se llamaba "Manual"), sin excepciones ni argumentos por agente | ✅ 2026-11-30, comprobado en los ajustes guardados de Orca |
+| 2 | **Docker Desktop encendido**: el ícono dice "Engine running" | ✅ 2026-11-30. Se limpió: ya no arranca ningún contenedor solo y el disco bajó de 28 a 12,7 GB |
+| 2b | Instalar `specify-cli` v1.4.4, Gitleaks y OSV-Scanner v2 (`uv` y Codex ya están) | ✅ 2026-11-30. Fijados y cotejados en [herramientas.lock](../herramientas.lock) |
+| 2c | Proteger la PC: tope de memoria de WSL/Docker en `~/.wslconfig` (3 GB, la PC tiene 7,2 GB) y quitar `skipDangerousModePermissionPrompt` de los ajustes de Claude | ✅ 2026-11-30 |
+| 3 | GitHub Mobile en el celular, con doble autenticación en la cuenta | ✅ |
+| 4 | Repos públicos (D6) | ✅ El del kit. El de prueba (`flujo-prueba`) se crea en el punto 5 |
+| 5 | Subir CODEOWNERS y un CI mínimo con el check `flujo` a cada repo, y dejar que corra una vez | ⏳ Borradores listos en `.github/` |
 | 6 | Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas solo en los dos repos | ⏳ Con guía |
 | 7 | Crear los rulesets A, B y C y probarlos con un PR de ensayo | ⏳ Con guía |
 | 8 | Configuración gestionada de Claude (`C:\Program Files\ClaudeCode\managed-settings.json`) | ⏳ Con guía; pide permisos de administrador |

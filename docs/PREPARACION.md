@@ -10,8 +10,8 @@ Para empezar el piloto bastan **D1, D2, D6, D12 y D13**. Ya quedan fijados por d
 
 | # | Decisión | Opciones | Recomendación | ¿Para el piloto? |
 |---|---|---|---|---|
-| D1 | ¿Apruebas el flujo de [FLUJO.md](FLUJO.md) v3, incluida la Fase 1.5? | Sí / cambios | — | **Sí** |
-| D2 | ¿Orca sigue como centro de mando? | Orca / otro | **Orca** ([ORCA.md](ORCA.md)), con sus permisos de agentes fuera de YOLO | **Sí** |
+| D1 | ¿Apruebas el flujo de [FLUJO.md](FLUJO.md) v3, incluida la Fase 1.5? ✅ **Decidido (2026-11-30): sí.** | Sí / cambios | — | ✅ |
+| D2 | ¿Orca sigue como centro de mando? ✅ **Decidido (2026-11-30): Orca**, con los permisos de agentes en **Ask**. | Orca / otro | **Orca** ([ORCA.md](ORCA.md)), con sus permisos de agentes fuera de YOLO | ✅ |
 | D3 | Herramientas externas del primer corte | Lista de [HERRAMIENTAS.md](HERRAMIENTAS.md) | Piloto: Spec Kit, grill-me, OSV-Scanner, Gitleaks. El resto después | No |
 | D4 | Codex: modelos y papeles | Revisor / diseñador / paralelo / rescate | Piloto: **solo revisor** (`gpt-6.2-astra`, high). Los otros papeles después | No |
 | D5 | Arquitecturas y stacks por defecto del kit | Los de [ARQUITECTURAS.md](ARQUITECTURAS.md) | Piloto: perfil CLI. Web, API y escritorio después, uno por uno | No |
@@ -21,17 +21,17 @@ Para empezar el piloto bastan **D1, D2, D6, D12 y D13**. Ya quedan fijados por d
 | D9 | Guardia `tdd`: propia (determinista), tdd-guard (valida con un modelo) o ambas | Propia / tdd-guard / ambas | Propia como base; tdd-guard en **Probar** | No |
 | D10 | Adaptador de agentes para Codex | Reutilizar el de wshobson/agents (MIT, fijado) / escribir uno propio | Reutilizarlo, **con el mapa de modelos propio** (el suyo está desactualizado) | No |
 | D11 | Entrega del preset y la extensión | Catálogo privado del kit en GitHub / `--dev` desde una copia local | `--dev` en el piloto; catálogo privado cuando el kit esté en GitHub | No |
-| D12 | Identidad que abre los PR (para que tú puedas aprobarlos) **(pendiente)** | GitHub App / cuenta bot miembro de una organización | **Dos GitHub Apps** instaladas solo en los dos repos: el **bot** (`contents`, `pull_requests`, `workflows`) y la **publicadora** de releases (clave en un environment `release` limitado a `main`). Un token fino de una cuenta bot **colaboradora** de un repo personal no sirve (limitación documentada de GitHub) | **Sí** |
+| D12 | Identidad que abre los PR (para que tú puedas aprobarlos) ✅ **Decidido (2026-11-30): dos GitHub Apps.** | GitHub App / cuenta bot miembro de una organización | **Dos GitHub Apps** instaladas solo en los dos repos: el **bot** (`contents`, `pull_requests`, `workflows`) y la **publicadora** de releases (clave en un environment `release` limitado a `main`). Un token fino de una cuenta bot **colaboradora** de un repo personal no sirve (limitación documentada de GitHub) | ✅ |
 | D13 | Dónde corre el **ejecutor** (tests y app, también durante el desarrollo) | Distro de WSL2 dedicada / contenedor (Docker o Podman) | ✅ **Decidido (2026-11-29): Docker.** Un contenedor desechable por ejecución, con la imagen del kit fijada por digest, usuario no root, `--cap-drop ALL`, `no-new-privileges`, sin volúmenes del host ni el socket del motor, sin secretos; red solo para instalar desde el lockfile y `--network none` al correr los tests | ✅ |
 
 ## 2. Preparación que haces tú (pide iniciar sesión o cambiar configuración)
 
 - [x] Sesión de Codex iniciada en esta PC (`codex login`, 2026-11-28). En Orca quedó como cuenta "System default".
 - [x] Modelos de la cuenta de Codex vistos (`~/.codex/models_cache.json`): `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`.
-- [ ] **Quitar el modo YOLO** de los permisos de agentes en la configuración de Orca.
+- [x] **Quitar el modo YOLO** de los permisos de agentes en la configuración de Orca (2026-11-30): opción por defecto **Ask**, sin excepciones ni argumentos por agente.
 - [ ] **Sacar tu credencial de GitHub** de la máquina de los agentes: `gh auth logout`, borrar la de github.com del Git Credential Manager, **cerrar sesión de GitHub en todos los navegadores** de ese usuario (incluido el navegador integrado de Orca) y en otras apps (VS Code, GitHub Desktop), y que no quede ninguna variable `GH_TOKEN`/`GITHUB_TOKEN` tuya. Apruebas y fusionas **desde el celular** (GitHub Mobile). Si no puedes asegurar todo eso, pon Orca y los agentes en un usuario de Windows nuevo.
 - [ ] Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas en los dos repos (D12), **después** de subir CODEOWNERS y el CI mínimo, y **antes** de crear los rulesets (orden en [PILOTO.md](PILOTO.md) §1).
-- [ ] Instalar **GitHub Mobile** en el celular para aprobar y fusionar.
+- [x] Instalar **GitHub Mobile** en el celular para aprobar y fusionar. Tu cuenta tiene doble autenticación.
 - [ ] (Después del piloto) Registrar la segunda cuenta de Claude en Orca: `orca account add --agent claude --label <nombre>` (ventana privada del navegador).
 - [ ] (Opcional) Activar el inicio de sesión con código de dispositivo en ChatGPT (Configuración → Seguridad) para registrar Codex como cuenta gestionada de Orca.
 - [ ] Instalar Obsidian (gratis) si quieres navegar el cerebro como bóveda.

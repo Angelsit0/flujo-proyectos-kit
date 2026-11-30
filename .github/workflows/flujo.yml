@@ -1,0 +1,23 @@
+# Check obligatorio "flujo" (DISENO-KIT §8.3). Versión PROVISIONAL del paso 0:
+# todavía no hay código del kit, así que solo existe para que GitHub conozca el
+# check antes de crear los rulesets. Corre siempre, sin filtros de rutas, porque
+# un check obligatorio que se omite queda "Pending" y bloquea el PR.
+# Cuando exista `flujo verificar`, este job pasa a decidir qué aplica
+# (spec, código o carril rápido) y a comprobar la evidencia del ejecutor.
+name: flujo
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  flujo:
+    name: flujo
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check provisional del paso 0
+        run: echo "flujo provisional en ${GITHUB_SHA}. Todavía no hay comprobaciones reales."

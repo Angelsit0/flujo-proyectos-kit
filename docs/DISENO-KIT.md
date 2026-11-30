@@ -435,7 +435,7 @@ La configuración del proyecto es un mínimo; **el lanzador de cada papel fija l
 
 Prohibido en todos los papeles que tocan un repo real: YOLO de Orca, `--dangerously-bypass-approvals-and-sandbox`, `danger-full-access`, `bypassPermissions`. Controles:
 
-- **Orca en modo Manual:** en Orca v1.4.281 la opción está en **Settings → Agents → Agent Permissions → Manual**, y Orca respeta además los argumentos y entornos personalizados de cada agente. `flujo doctor` comprueba el ajuste global **y** los argumentos efectivos de un despacho y de un reintento, y **avisa si hay YOLO**.
+- **Orca en modo Ask:** en **Settings → Agents → Agent Permissions** la opción por defecto es **Ask** (`agentPermissionDefault: "ask"`), sin excepciones por agente. Orca ofrece `own`, `ask`, `accept-edits`, `auto` y `full-access` (YOLO). Con `ask` lanza a Claude con `--permission-mode default` y a Codex con `-a on-request -s read-only` (comprobado en esta PC el 2026-11-30). Orca respeta además los argumentos y entornos personalizados de cada agente. `flujo doctor` comprueba el ajuste global **y** los argumentos efectivos de un despacho y de un reintento, y **avisa si hay `auto` o YOLO**.
 - **Configuración gestionada de Claude** (`C:\Program Files\ClaudeCode\managed-settings.json`). Es la única capa que **nada por debajo puede anular**: un `disableAllHooks` de proyecto o local, o un `--settings` en los argumentos de un agente de Orca, apagan los hooks de usuario, pero no los gestionados. Lleva:
   - `permissions.disableBypassPermissionsMode: "disable"` y `permissions.disableAutoMode: "disable"`;
   - las `deny` de `gh pr merge`, `gh pr review`, `gh auth`, `docker`, `podman` y `wsl`;
@@ -605,7 +605,7 @@ Pasos:
    2. Desde tu cuenta (antes de cerrar tu sesión, o desde otro dispositivo): subir a `main` de cada repo **CODEOWNERS** y un **CI mínimo con un check de nombre fijo que corra siempre**, sin filtros de rutas. Dejar que corra una vez: GitHub exige que la app de origen de un check obligatorio lo haya enviado hace poco, y un check obligatorio que se omite queda "Pending" y bloquea (también en el PR de spec).
    3. Crear la GitHub App del bot (con `workflows`) y la App publicadora (D12), e instalarlas.
    4. Recién entonces, crear los rulesets A, B y C, y validarlos con un PR de ensayo en cada repo.
-   5. Configuración gestionada de Claude (§7.4), Orca en modo Manual, ejecutor Docker (D13).
+   5. Configuración gestionada de Claude (§7.4), Orca en modo Ask, ejecutor Docker (D13).
    6. Cerrar tu sesión en la máquina de los agentes y hacer la prueba de §7.4.
    Mientras `flujo revisar` no exista, el revisor se lanza a mano con el comando de [PILOTO.md](PILOTO.md) §0.
 1. **Spec del kit** con Spec Kit (Opus high) a partir de este diseño → revisión cruzada → **Puerta 1**.

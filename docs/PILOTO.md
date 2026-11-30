@@ -22,7 +22,7 @@ El piloto es la parte del kit que se construye y se usa **primero**. Demuestra q
 
 ## 1. Preparación (una vez, en este orden)
 
-1. **Orca en modo Manual:** Settings → Agents → Agent Permissions → **Manual**. Ningún agente puede tener argumentos ni variables de entorno personalizados (Orca los saca del ajuste global).
+1. **Orca en modo Ask:** Settings → Agents → Agent Permissions → **Ask** como opción por defecto, sin excepciones por agente. Ni `auto` ni `full-access` (YOLO). Ningún agente puede tener argumentos ni variables de entorno personalizados (Orca los saca del ajuste global).
 2. **GitHub** (decisiones D6 y D12 de [PREPARACION.md](PREPARACION.md)):
    1. Los dos repos (el del kit y el de prueba) son **públicos**, o tienes **GitHub Pro**. Con un repo privado en Free, las reglas no se cumplen.
    2. Desde tu cuenta, sube a `main` de cada repo **CODEOWNERS** (`* @<tu-usuario>`) y un **CI mínimo** con un check llamado `flujo` que corra siempre. Deja que corra una vez.
@@ -50,7 +50,7 @@ El piloto es la parte del kit que se construye y se usa **primero**. Demuestra q
    - Instalar **GitHub Mobile** en el celular: desde ahí apruebas y fusionas.
    - Si no puedes asegurar todo esto, usa un usuario de Windows nuevo para Orca y los agentes.
 7. **Comprobar.** Se hace a mano la primera vez y con `flujo doctor` cuando exista:
-   - Orca en Manual y sin argumentos por agente.
+   - Orca en Ask, sin excepciones ni argumentos por agente.
    - La configuración gestionada está activa.
    - Los rulesets están activos. La lista de excepciones la miras tú desde el celular.
    - Un worker real **no encuentra ninguna credencial de GitHub tuya y no consigue aprobar** un PR, ni con la shell, ni con `gh`, ni con `git`, ni con el navegador de Orca.

@@ -1,0 +1,13 @@
+# Quién tiene que aprobar cada cambio. GitHub lo hace cumplir con el ruleset A.
+# Regla general: todo el repo tiene dueño, así que todo PR necesita tu aprobación.
+* @Angelsit0
+
+# Archivos "del juez" y de contexto de agentes: se nombran aparte para que nunca
+# queden sin dueño aunque alguien cambie la regla general.
+/.github/            @Angelsit0
+/AGENTS.md           @Angelsit0
+/CLAUDE.md           @Angelsit0
+/.claude/            @Angelsit0
+/.codex/             @Angelsit0
+/.agents/            @Angelsit0
+/herramientas.lock   @Angelsit0
