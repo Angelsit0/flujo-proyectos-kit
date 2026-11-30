@@ -235,8 +235,9 @@ try:
 
     agentes("perfil limpio", HUELLA_FICTICIA, lambda p: None, True,
             lambda k, o: os.path.exists(k) and leer(k, "rb") == leer(FICTICIA, "rb") and "OK: clave en" in o)
-    agentes("el verificador rechaza DESPUES de copiar: se vacia y se borra solo la copia propia", HUELLA_FICTICIA, lambda p: None, False,
-            lambda k, o: not os.path.exists(k) and "se borro la copia de agentes (ya vaciada)" in o,
+    agentes("el verificador rechaza DESPUES de copiar: la copia propia queda vacia y no se borra nada por ruta", HUELLA_FICTICIA, lambda p: None, False,
+            lambda k, o: (os.path.exists(k) and os.path.getsize(k) == 0 and "quedo VACIA" in o
+                          and "rechazo simulado del verificador" in o and "El verificador no termino en OK" in o),
             "$env:FALLAR_VERIFICADOR = '1'")
     agentes("huella equivocada", "0" * 64, lambda p: None, False,
             lambda k, o: not os.path.exists(k) and "no se toco nada en agentes" in o)

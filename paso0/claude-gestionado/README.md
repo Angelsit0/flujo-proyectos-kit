@@ -64,7 +64,7 @@
   - un fallo inducido en cada uno de los 4 archivos: quedan **exactamente** los archivos anteriores, comprobados por hash, y se retira la marca;
   - un bloqueo que **persiste** durante la restauración: falla, lo avisa y **deja la marca puesta**;
   - una primera instalación normal, y otra cuya verificación falla: se retira por completo. **Hallazgo:** en PowerShell 5.1, `[IO.File]::Replace(..., $null)` falla, porque `$null` llega como `""`. Por eso el instalador usa `NullString`.
-- **Los bloques del README, ejecutados de verdad** (`pruebas/probar-bloques-readme.py`): 17 de 17, más la limpieza comprobada. Corre los bloques **literales** sin administrador y **sin la clave real**: sustituye solo la identidad, `icacls`, las rutas de `Program Files` y la clave, que es ficticia. El verificador sí se descarga de GitHub, pero lo ejecuta un sustituto local. Cubre la instalación (A1–A4 y el rechazo de un commit fuera de `main`), la recuperación (los dos casos y siete marcas o respaldos inválidos, incluidos un `commit` y un hash puestos como `true`), el paso 8c.2 y el 8c.4 (perfil limpio; rechazo del verificador **después** de copiar, donde la copia propia se vacía por el mismo archivo abierto y se borra; huella equivocada; carpeta que otros pueden leer; y un `flujo-bot.pem` ajeno que ya existía y queda intacto). **Hallazgos:** en PowerShell 5.1, `h` es un alias de `Get-History` y los alias le ganan a las funciones, así que todas las funciones de los bloques se llaman `Flujo-…`. Con `-ne`, PowerShell convierte el lado derecho al tipo del izquierdo: un `true` en el manifiesto "igualaba" cualquier hash. Ahora todo campo tiene que ser texto y se compara de forma exacta. Además, los perfiles y `%TEMP%` traen una ACE de OWNER RIGHTS (`S-1-3-4`), que se admite en los permisos pero no como dueño.
+- **Los bloques del README, ejecutados de verdad** (`pruebas/probar-bloques-readme.py`): 17 de 17, más la limpieza comprobada. Corre los bloques **literales** sin administrador y **sin la clave real**: sustituye solo la identidad, `icacls`, las rutas de `Program Files` y la clave, que es ficticia. El verificador sí se descarga de GitHub, pero lo ejecuta un sustituto local. Cubre la instalación (A1–A4 y el rechazo de un commit fuera de `main`), la recuperación (los dos casos y siete marcas o respaldos inválidos, incluidos un `commit` y un hash puestos como `true`), el paso 8c.2 y el 8c.4 (perfil limpio; rechazo del verificador **después** de copiar, donde la copia propia se vacía por el mismo archivo abierto y queda vacía, sin borrar nada por ruta; huella equivocada; carpeta que otros pueden leer; y un `flujo-bot.pem` ajeno que ya existía y queda intacto). **Hallazgos:** en PowerShell 5.1, `h` es un alias de `Get-History` y los alias le ganan a las funciones, así que todas las funciones de los bloques se llaman `Flujo-…`. Con `-ne`, PowerShell convierte el lado derecho al tipo del izquierdo: un `true` en el manifiesto "igualaba" cualquier hash. Ahora todo campo tiene que ser texto y se compara de forma exacta. Además, los perfiles y `%TEMP%` traen una ACE de OWNER RIGHTS (`S-1-3-4`), que se admite en los permisos pero no como dueño.
 - **Permisos por lista cerrada:** una concesión de escritura a un SID cualquiera, o un dueño que no sea Administradores, SYSTEM o TrustedInstaller, se detecta. Administradores con control total y Usuarios con lectura y ejecución, no.
 
 ## Instalar
@@ -401,23 +401,22 @@ El verificador siempre se descarga **de GitHub, en el commit aprobado** (el SHA 
      $motivo = $_.Exception.Message
      $limpieza = 'no se toco nada en agentes'
      if ($fs) {
-       # Limpieza ligada al objeto creado: se vacia por ese mismo objeto y se cierra.
-       try { $fs.SetLength(0); $fs.Flush() } catch { }
+       # Limpieza SOLO por el objeto creado: se vacia por ese mismo archivo abierto y se cierra.
+       # No se borra nada por ruta (el nombre podria ser ya de otro archivo): queda vacio para revisarlo a mano.
+       $vaciado = $true
+       try { $fs.SetLength(0); $fs.Flush() } catch { $vaciado = $false }
        $fs.Dispose(); $fs = $null
-       # Se borra por ruta SOLO si lo que hay ahi sigue vacio (es el archivo que se acaba de vaciar).
-       $i = Get-Item -LiteralPath $k -Force -ErrorAction SilentlyContinue
-       if ($i -and $i.Length -eq 0) { Remove-Item -LiteralPath $k -Force; $limpieza = 'se borro la copia de agentes (ya vaciada)' }
-       elseif ($i) { $limpieza = "OJO: en $k hay un archivo que no es el creado por este bloque; no se toco, revisalo a mano" }
-       else { $limpieza = 'la copia de agentes ya no estaba' }
+       if ($vaciado) { $limpieza = "la copia de agentes quedo VACIA en $($k): borrala a mano cuando revises" }
+       else { $limpieza = "ATENCION: NO se pudo vaciar $($k) y la clave puede seguir ahi: borrala a mano YA" }
      } elseif ($creado) {
-       $limpieza = "OJO: se creo $k pero no se pudo seguir; revisalo a mano"
+       $limpieza = "ATENCION: se creo $($k) pero no se pudo seguir: revisalo a mano"
      }
      throw "Traspaso fallido; $limpieza. El original sigue intacto. Motivo: $motivo"
    }
    "OK: clave en $k, con la huella correcta, solo para ti, SYSTEM y Administradores, y verificada contra GitHub."
    }
    ```
-5. **Limpiar**, solo si el paso 4 terminó en `OK`. Si algo falló, conserva el original.
+5. **Limpiar**, solo si el paso 4 terminó en `OK`. Si algo falló, conserva el original. Si el paso 4 dejó un `flujo-bot.pem` **vacío** en `agentes`, bórralo a mano desde `agentes` después de revisarlo: el bloque no borra nada por ruta, para no tocar un archivo que no sea el suyo.
    - Desde `instalador`, borra la bandeja: `Remove-Item -Recurse -Force '<ruta de la bandeja sin \bot.pem>'`.
    - Desde **tu** usuario, borra el original, con su nombre exacto: `Remove-Item 'C:\Users\Angel Gabriel\.flujo\bot\flujo-bot-angelsit0.2026-11-30.private-key.pem'`.
 6. Desde ahí, todo el trabajo del kit corre en `agentes`. Tu usuario queda solo para ti.
