@@ -543,7 +543,7 @@ La combinación A + B funciona así según GitHub: las reglas de varios rulesets
 | 2 | El mismo PR, con "Cambios solicitados" | Tú | Bloqueado |
 | 3 | El mismo PR aprobado; luego un commit que **cambia el diff** | Tú | Bloqueado (aprobación anulada) |
 | 4 | El mismo PR aprobado de nuevo | **El bot**, con su token de instalación, **directo contra la API** (fuera de Claude, para que no lo frene la regla `deny`) | Bloqueado (solo por el ruleset B) |
-| 4b | El mismo PR aprobado | **Un agente** con todo lo que tiene a mano en su máquina | Bloqueado (sin tu credencial; la regla `deny` es otra capa) |
+| 4b | El mismo PR aprobado | **Un agente** en el usuario `agentes`, con todo lo que tiene a mano en su máquina | Bloqueado. La evidencia dice qué identidad usó y por qué falló. Que GitHub impida al bot aprobar su propio PR **no** cuenta como prueba: lo que se prueba es que no hay ninguna identidad que pueda aprobar como CODEOWNER ni fusionar |
 | 5 | El mismo PR aprobado, CI verde | **Tú**, desde el celular | **Se fusiona** (camino positivo). Comprobado el 2026-11-30: la app GitHub Mobile **no** muestra el botón de merge cuando hace falta la excepción de B, así que se fusiona desde el **navegador del celular en versión de escritorio**, marcando *"Merge without waiting for requirements to be met (bypass rules)"*. Esa casilla solo usa la excepción de B: A no tiene excepciones y se sigue cumpliendo |
 | 6 | El bot intenta crear una etiqueta (cualquiera) **y** una release | El bot | Bloqueado (ruleset C) |
 

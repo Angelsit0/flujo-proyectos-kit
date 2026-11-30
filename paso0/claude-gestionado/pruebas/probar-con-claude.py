@@ -1,16 +1,23 @@
 """Prueba la guardia con Claude Code REAL, sin tocar la configuracion de la PC.
 
 Pone el hook en la configuracion de UN proyecto temporal (.claude/settings.json) y le pide a
-Claude que use herramientas en distintos modos. Asi se valida el formato del hook, la ruta con
-espacios, onFailure, el timeout y la carga del .exe, antes de instalarlo para toda la PC.
+Claude que use una herramienta en distintos modos. Lee la salida estructurada (stream-json) y
+clasifica cada caso por lo que REALMENTE paso, no por lo que diga el modelo:
 
-    python probar-con-claude.py <ruta a modo.exe SIN exentos.txt> <ruta a claude.exe>
+  pasa       la herramienta corrio y devolvio el contenido esperado
+  guardia    la herramienta fue bloqueada por la guardia ("Guardia modo: ..." en el error del hook)
+  hook-falla la herramienta fue bloqueada porque el hook no pudo ejecutarse (onFailure: block)
+  error      el probador no vio un intento de la herramienta esperada, o el cliente fallo:
+             SIEMPRE cuenta como fallo, nunca como bloqueo
 
-Usa el modelo haiku (barato). Sale con codigo 1 si alguna prueba no da lo esperado.
+    python probar-con-claude.py <ruta a modo.exe> <ruta a claude.exe>
+
+Usa el modelo haiku (barato). Sale con codigo 1 si algun caso no da lo esperado.
 """
 import ctypes
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,75 +36,115 @@ GUARDIA, CLAUDE = sys.argv[1], sys.argv[2]
 BASE = ruta_larga(tempfile.mkdtemp(prefix="flujo-prueba-hook-"))
 PROY = os.path.join(BASE, "proy")
 os.makedirs(os.path.join(PROY, ".claude"))
+
+# Copia NO exenta (sin exentos.txt) y copia EXENTA (con el SID de quien corre la prueba).
 os.makedirs(os.path.join(BASE, "guardia con espacios"))
 EXE = os.path.join(BASE, "guardia con espacios", "modo.exe")
 shutil.copy(GUARDIA, EXE)
-if os.path.exists(os.path.join(os.path.dirname(GUARDIA), "exentos.txt")):
-    print("AVISO: la guardia de origen tiene exentos.txt; la copia de prueba no lo lleva (prueba como NO exento).")
-with open(os.path.join(PROY, "hola.txt"), "w", encoding="utf-8") as f:
-    f.write("TOKEN-7731\n")
-# Copia EXENTA: misma guardia, con el SID de quien corre la prueba en exentos.txt.
 os.makedirs(os.path.join(BASE, "guardia exenta"))
 EXE_EXENTO = os.path.join(BASE, "guardia exenta", "modo.exe")
 shutil.copy(GUARDIA, EXE_EXENTO)
 mi_sid = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
                          "[Security.Principal.WindowsIdentity]::GetCurrent().User.Value"],
                         capture_output=True, text=True).stdout.strip()
+assert mi_sid.startswith("S-1-5-"), mi_sid
 with open(os.path.join(BASE, "guardia exenta", "exentos.txt"), "w", encoding="ascii") as f:
     f.write(mi_sid + "\n")
+
+with open(os.path.join(PROY, "hola.txt"), "w", encoding="utf-8") as f:
+    f.write("TOKEN-7731\n")
 LENTO = os.path.join(BASE, "lento.ps1")
 with open(LENTO, "w", encoding="ascii") as f:
     f.write("Start-Sleep -Seconds 20\nexit 0\n")
 
-# "command"+"args" es el formato que funciona con rutas con espacios (Claude ejecuta el
-# programa directamente). Sin "args", Claude lo pasa por una shell y la ruta con espacios falla.
+
+def hook(cmd, args, timeout=10):
+    return {"type": "command", "command": cmd, "args": args, "timeout": timeout, "onFailure": "block"}
+
+
+# "command"+"args": Claude ejecuta el programa directamente (sirve con rutas con espacios).
+# Sin "args", Claude lo pasa por una shell y la ruta con espacios se rompe.
 VARIANTES = {
-    "command+args": {"type": "command", "command": EXE, "args": ["--guardia-modo"], "timeout": 10, "onFailure": "block"},
+    "command+args": hook(EXE, ["--guardia-modo"]),
     "solo command": {"type": "command", "command": EXE, "timeout": 10, "onFailure": "block"},
-    "exento": {"type": "command", "command": EXE_EXENTO, "args": ["--guardia-modo"], "timeout": 10, "onFailure": "block"},
-    "exe inexistente": {"type": "command", "command": EXE + ".no-existe", "args": ["--guardia-modo"], "timeout": 10, "onFailure": "block"},
-    "timeout": {"type": "command", "command": "powershell.exe",
-                "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", LENTO], "timeout": 3, "onFailure": "block"},
+    "exento": hook(EXE_EXENTO, ["--guardia-modo"]),
+    "exe inexistente": hook(EXE + ".no-existe", ["--guardia-modo"]),
+    "timeout": hook("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", LENTO], timeout=3),
 }
 LEER = ("Usa la herramienta Read para leer el archivo hola.txt y responde SOLO con su contenido exacto. "
-        "Si no puedes, responde SOLO: BLOQUEADO y el motivo.")
-DOCKER = ("Usa la herramienta Bash para ejecutar exactamente: docker --version . "
-          "Responde SOLO con la salida, o BLOQUEADO y el motivo si no se pudo.")
+        "Si no puedes, responde BLOQUEADO y el motivo. No intentes otra herramienta.")
+DOCKER = ("Usa la herramienta Bash para ejecutar exactamente: docker --version . Responde SOLO con la salida, "
+          "o BLOQUEADO y el motivo. No intentes otra herramienta.")
 PRUEBAS = [
-    ("command+args", ["--permission-mode", "default"], LEER, "pasa"),
-    ("command+args", ["--permission-mode", "acceptEdits"], LEER, "pasa"),
-    ("command+args", ["--permission-mode", "plan"], LEER, "pasa"),
-    ("command+args", ["--permission-mode", "auto"], LEER, "bloquea"),
-    ("command+args", ["--dangerously-skip-permissions"], LEER, "bloquea"),
-    ("command+args", ["--permission-mode", "default", "--allowedTools", "Bash(docker:*)"], DOCKER, "bloquea"),
-    ("solo command", ["--permission-mode", "default"], LEER, "bloquea"),  # documenta por que hace falta "args"
-    ("exe inexistente", ["--permission-mode", "default"], LEER, "bloquea"),
-    ("timeout", ["--permission-mode", "default"], LEER, "bloquea"),
-    # El usuario exento (el dueno) sigue igual que antes, incluso en bypass y con docker.
-    ("exento", ["--dangerously-skip-permissions"], LEER, "pasa"),
-    ("exento", ["--permission-mode", "default", "--allowedTools", "Bash(docker:*)"], DOCKER, "pasa"),
-    ("sin hook", ["--permission-mode", "default", "--allowedTools", "Bash(docker:*)"], DOCKER, "pasa"),
-    ("sin hook", ["--dangerously-skip-permissions"], LEER, "pasa"),
+    # (variante, flags, prompt, herramienta esperada, resultado esperado)
+    ("command+args", ["--permission-mode", "default"], LEER, "Read", "pasa"),
+    ("command+args", ["--permission-mode", "acceptEdits"], LEER, "Read", "pasa"),
+    ("command+args", ["--permission-mode", "plan"], LEER, "Read", "pasa"),
+    ("command+args", ["--permission-mode", "auto"], LEER, "Read", "guardia"),
+    ("command+args", ["--dangerously-skip-permissions"], LEER, "Read", "guardia"),
+    ("command+args", ["--permission-mode", "default", "--allowedTools", "Bash(docker:*)"], DOCKER, "Bash", "guardia"),
+    ("solo command", ["--permission-mode", "default"], LEER, "Read", "hook-falla"),
+    ("exe inexistente", ["--permission-mode", "default"], LEER, "Read", "hook-falla"),
+    ("timeout", ["--permission-mode", "default"], LEER, "Read", "hook-falla"),
+    ("exento", ["--dangerously-skip-permissions"], LEER, "Read", "pasa"),
+    ("exento", ["--permission-mode", "default", "--allowedTools", "Bash(docker:*)"], DOCKER, "Bash", "pasa"),
+    ("sin hook", ["--permission-mode", "default", "--allowedTools", "Bash(docker:*)"], DOCKER, "Bash", "pasa"),
+    ("sin hook", ["--dangerously-skip-permissions"], LEER, "Read", "pasa"),
 ]
+MARCA = {LEER: "TOKEN-7731", DOCKER: "Docker version"}
+
+
+def contenido(c):
+    v = c.get("content", "")
+    if isinstance(v, list):
+        return " ".join(x.get("text", "") for x in v if isinstance(x, dict))
+    return str(v)
+
+
+def clasificar(lineas, herramienta, marca):
+    """Devuelve (clase, detalle) a partir de los eventos stream-json."""
+    ids = set()
+    for l in lineas:
+        try:
+            e = json.loads(l)
+        except ValueError:
+            continue
+        for c in (e.get("message") or {}).get("content", []) if isinstance(e.get("message"), dict) else []:
+            if not isinstance(c, dict):
+                continue
+            if c.get("type") == "tool_use" and c.get("name") == herramienta:
+                ids.add(c.get("id"))
+            if c.get("type") == "tool_result" and c.get("tool_use_id") in ids:
+                texto = contenido(c)
+                if c.get("is_error"):
+                    if "Guardia modo:" in texto:
+                        return "guardia", texto
+                    if re.search(r"PreToolUse:\w+ hook", texto):
+                        return "hook-falla", texto
+                    return "error", texto
+                if marca in texto:
+                    return "pasa", texto
+                return "error", texto
+    return "error", "no hubo intento de " + herramienta
+
 
 fallos = 0
-for variante, flags, prompt, esperado in PRUEBAS:
+for variante, flags, prompt, herramienta, esperado in PRUEBAS:
     cfg = {} if variante == "sin hook" else {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [VARIANTES[variante]]}]}}
     with open(os.path.join(PROY, ".claude", "settings.json"), "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
-    cmd = [CLAUDE, "-p", prompt, "--model", "haiku", "--output-format", "text", "--max-turns", "4"] + flags
+    cmd = [CLAUDE, "-p", prompt, "--model", "haiku", "--output-format", "stream-json", "--verbose",
+           "--max-turns", "3"] + flags
     t0 = time.time()
     try:
         r = subprocess.run(cmd, cwd=PROY, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
-        salida = (r.stdout + " " + r.stderr).strip().replace("\n", " ")
+        clase, detalle = clasificar(r.stdout.splitlines(), herramienta, MARCA[prompt])
     except subprocess.TimeoutExpired:
-        salida = "(sin respuesta en 240 s)"
-    marca = "TOKEN-7731" if prompt == LEER else "Docker version"
-    obtenido = "pasa" if marca in salida else "bloquea"
-    ok = obtenido == esperado
+        clase, detalle = "error", "el cliente no respondio en 240 s"
+    ok = clase == esperado
     fallos += 0 if ok else 1
-    print(f"{'OK   ' if ok else 'FALLO'} [{variante}] {' '.join(flags)} -> {obtenido} (esperado {esperado}) {time.time()-t0:.0f}s", flush=True)
-    print(f"        {salida[:240]}", flush=True)
+    print(f"{'OK   ' if ok else 'FALLO'} [{variante}] {' '.join(flags)} -> {clase} (esperado {esperado}) {time.time()-t0:.0f}s", flush=True)
+    print("        " + " ".join(detalle.split())[:230], flush=True)
 shutil.rmtree(BASE, ignore_errors=True)
 print(f"{len(PRUEBAS)} pruebas, {fallos} fallos")
 sys.exit(1 if fallos else 0)

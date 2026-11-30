@@ -1,62 +1,68 @@
 # Crea (o verifica) el usuario de Windows donde viven Orca y los agentes del kit (D14).
-# Correr en Windows PowerShell 5.1 de 64 bits, COMO ADMINISTRADOR:
-#   powershell -ExecutionPolicy Bypass -File .\crear-usuario-agentes.ps1
+# Se corre como ADMINISTRADOR, desde la copia limpia y siguiendo el README (PowerShell sin perfil).
 #
-# - Si el usuario no existe: lo crea ESTANDAR (solo en "Usuarios"), con la contrasena que escribas.
-# - Si ya existe: NO lo modifica. Solo verifica que sea seguro y, si no lo es, se detiene.
-# - En los dos casos verifica al final: habilitado, miembro de Usuarios, NO miembro de
-#   Administradores ni de docker-users, y muestra su SID.
-# Los grupos se identifican por SID (no por nombre), asi funciona en Windows en espanol o ingles.
-# docker-users NO se agrega aqui: quien usa el motor de Docker se decide al disenar el ejecutor.
+# - Si 'agentes' no existe: lo crea ESTANDAR (solo en el grupo Usuarios) con la contrasena que escribas.
+# - Si ya existe: NO lo modifica y se DETIENE, salvo que confirmes que es tuyo pasando su SID:
+#       -AceptarExistente S-1-5-21-...
+# - Al final verifica siempre: habilitado y miembro UNICAMENTE de Usuarios (ningun otro grupo:
+#   ni Administradores, ni docker-users, ni Operadores de copia de seguridad, etc.).
+# - Muestra el SID: ANOTALO, instalar.ps1 lo pide (-SidAgentes).
+# Los grupos se identifican por SID, asi funciona igual en Windows en espanol o en ingles.
+param([string]$AceptarExistente = '')
 $ErrorActionPreference = 'Stop'
+# Solo modulos del sistema: un modulo plantado en Documentos no se carga como administrador.
+$env:PSModulePath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\Modules'
+Import-Module (Join-Path $env:PSModulePath 'Microsoft.PowerShell.LocalAccounts')
+
 $nombre = 'agentes'
 $SID_USUARIOS = 'S-1-5-32-545'
-$SID_ADMINS   = 'S-1-5-32-544'
 
 $yo = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not ([Security.Principal.WindowsPrincipal]$yo).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Abre PowerShell como administrador y vuelve a correr este script.'
 }
 if (-not [Environment]::Is64BitProcess) { throw 'Usa Windows PowerShell de 64 bits.' }
-Import-Module Microsoft.PowerShell.LocalAccounts
 
-function Get-GrupoPorSid([string]$sid) {
-    Get-LocalGroup | Where-Object { $_.SID.Value -eq $sid }
-}
-function Test-Miembro($grupo, [string]$sidUsuario) {
-    if (-not $grupo) { return $false }
-    @(Get-LocalGroupMember -Group $grupo | Where-Object { $_.SID.Value -eq $sidUsuario }).Count -gt 0
+function Get-GruposDe([string]$sidUsuario) {
+    Get-LocalGroup | Where-Object {
+        @(Get-LocalGroupMember -Group $_ | Where-Object { $_.SID.Value -eq $sidUsuario }).Count -gt 0
+    }
 }
 
-$usuarios = Get-GrupoPorSid $SID_USUARIOS
-$admins   = Get-GrupoPorSid $SID_ADMINS
-if (-not $usuarios -or -not $admins) { throw 'No se encontraron los grupos Usuarios/Administradores por SID.' }
+$usuarios = Get-LocalGroup | Where-Object { $_.SID.Value -eq $SID_USUARIOS }
+if (-not $usuarios) { throw 'No se encontro el grupo Usuarios por su SID.' }
 
 $u = Get-LocalUser -Name $nombre -ErrorAction SilentlyContinue
 if ($u) {
-    Write-Host "El usuario '$nombre' ya existe (SID $($u.SID.Value)). No se modifica: solo se verifica."
+    if ($AceptarExistente -ne $u.SID.Value) {
+        throw ("Ya existe un usuario '$nombre' con SID $($u.SID.Value). Este script no lo toca. " +
+               "Si lo creaste tu para el kit, vuelve a correrlo con: -AceptarExistente $($u.SID.Value)")
+    }
+    Write-Host "Usuario '$nombre' existente, aceptado por su SID. No se modifica: solo se verifica."
 } else {
-    $clave = Read-Host -AsSecureString "Contrasena para el usuario '$nombre'"
+    if ($AceptarExistente) { throw "Pasaste -AceptarExistente pero el usuario '$nombre' no existe." }
+    $clave = Read-Host -AsSecureString "Contrasena para el nuevo usuario '$nombre'"
     $u = New-LocalUser -Name $nombre -Password $clave -FullName 'Agentes (Orca)' `
         -Description 'Orca y agentes de IA del kit flujo (usuario estandar)' -PasswordNeverExpires
     Add-LocalGroupMember -Group $usuarios -Member $u
-    Write-Host "Usuario '$nombre' creado (SID $($u.SID.Value))."
+    Write-Host "Usuario '$nombre' creado."
 }
 
-# Verificacion (igual en la primera y en cualquier ejecucion posterior)
+# Verificacion (la misma en la primera ejecucion y en las siguientes)
 $u = Get-LocalUser -Name $nombre
 $sid = $u.SID.Value
+$grupos = @(Get-GruposDe $sid)
 $problemas = @()
-if (-not $u.Enabled)                    { $problemas += 'esta deshabilitado' }
-if (-not (Test-Miembro $usuarios $sid)) { $problemas += "no es miembro de '$($usuarios.Name)'" }
-if (Test-Miembro $admins $sid)          { $problemas += "ES MIEMBRO DE '$($admins.Name)' (debe ser estandar)" }
-$docker = Get-LocalGroup -Name 'docker-users' -ErrorAction SilentlyContinue
-if (Test-Miembro $docker $sid)          { $problemas += "es miembro de 'docker-users' (no debe, por ahora)" }
+if (-not $u.Enabled) { $problemas += 'esta deshabilitado' }
+if (@($grupos | Where-Object { $_.SID.Value -eq $SID_USUARIOS }).Count -ne 1) { $problemas += "no es miembro de '$($usuarios.Name)'" }
+$otros = @($grupos | Where-Object { $_.SID.Value -ne $SID_USUARIOS })
+if ($otros.Count -gt 0) { $problemas += ('es miembro de otros grupos: ' + (($otros | ForEach-Object { "$($_.Name) ($($_.SID.Value))" }) -join ', ')) }
 
-$grupos = Get-LocalGroup | Where-Object { Test-Miembro $_ $sid } | ForEach-Object { $_.Name }
-Write-Host "Usuario: $($u.Name) | SID: $sid | Habilitado: $($u.Enabled) | Grupos: $($grupos -join ', ')"
+Write-Host ''
+Write-Host "Usuario: $($u.Name) | Habilitado: $($u.Enabled) | Grupos: $(($grupos | ForEach-Object { $_.Name }) -join ', ')"
+Write-Host "SID de '$nombre' (ANOTALO, lo pide instalar.ps1):  $sid"
 if ($problemas.Count -gt 0) {
     throw ("El usuario '$nombre' NO es seguro para los agentes: " + ($problemas -join '; ') +
-           ". Revisalo a mano antes de seguir; este script no lo cambia.")
+           '. Corrigelo a mano; este script no lo cambia.')
 }
-Write-Host "OK: '$nombre' es un usuario estandar, habilitado, sin administrador ni docker-users."
+Write-Host "OK: '$nombre' es un usuario estandar, habilitado y solo en '$($usuarios.Name)'."

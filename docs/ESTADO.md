@@ -98,7 +98,7 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 | 8a | **Crear el usuario `agentes`** (D14), estándar, **sin** `docker-users` | ⏳ Pasos en [paso0/claude-gestionado/README.md](../paso0/claude-gestionado/README.md#instalar-como-administrador-con-tu-usuario): como administrador, desde una **copia limpia** del commit aprobado |
 | 8b | **Instalar la configuración gestionada** con `instalar.ps1 -Commit <sha>`, desde esa misma copia limpia y **con tu usuario**. Después cierra todas las sesiones de Claude | ⏳ |
 | 8c | **Preparar el usuario `agentes`:** iniciar sesión con él; instalar Orca, Claude Code, Codex, `uv`, `specify-cli`, Gitleaks y OSV-Scanner; Orca en Ask; su propio `~/.wslconfig`; sesión de Claude y Codex, **nunca de GitHub**; clonar el kit; mover la clave del bot a `C:\Users\agentes\.flujo\bot\` y **borrarla de tu usuario** | ⏳ Con guía |
-| 9 | **Verificar:** (1) en tu usuario, Claude funciona igual; (2) en `agentes`, `claude -p --permission-mode bypassPermissions` y `auto` no pueden usar herramientas, y en modo normal sí; (3) pedirle a Claude `docker ps`, `wsl -l` o `gh pr merge` se niega; (4) `agentes` no encuentra credenciales de GitHub ni puede leer `C:\Users\Angel Gabriel`; (5) un worker de Orca no consigue aprobar un PR | ⏳ |
+| 9 | **Verificar** (en sesiones nuevas): (1) en tu usuario, Claude funciona igual; (2) en `agentes`, una herramienta permitida en modo normal, y `claude -p --permission-mode auto` y `--dangerously-skip-permissions` bloqueados por la guardia; (3) pedirle a Claude `docker --version` o `gh pr merge` en `agentes` se niega; (4) `agentes` no encuentra credenciales de GitHub (`gh`, Git Credential Manager, navegadores, Orca) ni puede leer `C:\Users\Angel Gabriel`; (5) un worker de Orca no consigue aprobar como CODEOWNER ni fusionar, anotando qué identidad usó; (6) desactivar y restaurar la configuración como dice el README | ⏳ |
 
 El orden exacto está en [PILOTO.md §1](PILOTO.md) y [DISENO-KIT §10, paso 0](DISENO-KIT.md#10-cómo-se-construirá-el-kit-después-de-la-revisión).
 
@@ -113,7 +113,7 @@ El orden exacto está en [PILOTO.md §1](PILOTO.md) y [DISENO-KIT §10, paso 0](
 
 ## 4. Cómo retomar mañana
 
-1. **Mientras no exista el usuario `agentes`** (puntos 8a a 8c): abre Orca en tu usuario, en `C:\Users\Angel Gabriel\orca\projects\kit-proyectos`, **solo para terminar la preparación**. **Cuando exista:** inicia sesión en Windows como `agentes` y abre Orca **ahí**. Todo el trabajo del kit (coordinador, workers, reintentos) corre en `agentes`. Tu usuario queda solo para ti.
+1. **Para instalar los puntos 8a y 8b, cierra antes TODAS las sesiones de Claude, Codex y Orca de tu usuario** (también esta). La instalación la haces **tú solo**, en PowerShell como administrador y sin perfil, siguiendo [el README](../paso0/claude-gestionado/README.md#instalar). No hace falta ningún agente para eso. **Después**, inicia sesión en Windows como `agentes` y abre Orca **ahí** (punto 8c). Desde entonces, todo el trabajo del kit (coordinador, workers, reintentos) corre en `agentes`, y tu usuario queda solo para ti.
 2. Pídele: **"lee docs/ESTADO.md y sigamos"**. Si el punto 8 está instalado pero sin verificar, empieza por su verificación.
 3. Ten Docker Desktop abierto.
 

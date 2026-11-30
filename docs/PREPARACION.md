@@ -6,7 +6,7 @@ El kit **no se empieza a programar** hasta que esta lista esté completa. Así a
 
 ## 1. Decisiones tuyas
 
-Para empezar el piloto bastan **D1, D2, D6, D12 y D13**. Ya quedan fijados por diseño: **el merge lo haces tú en GitHub, desde el celular o desde otro usuario de Windows**; `.flujo/estado.json` no se versiona (la evidencia la produce el ejecutor); la release del perfil CLI es un tag con su wheel en GitHub Releases. Las demás pueden quedar en su recomendación y revisarse cuando el piloto termine.
+Para empezar el piloto bastan **D1, D2, D6, D12 y D13**. Ya quedan fijados por diseño: **el merge lo haces tú en GitHub: apruebas en GitHub Mobile y fusionas en el navegador del celular en versión de escritorio**; `.flujo/estado.json` no se versiona (la evidencia la produce el ejecutor); la release del perfil CLI es un tag con su wheel en GitHub Releases. Las demás pueden quedar en su recomendación y revisarse cuando el piloto termine.
 
 | # | Decisión | Opciones | Recomendación | ¿Para el piloto? |
 |---|---|---|---|---|
@@ -30,9 +30,9 @@ Para empezar el piloto bastan **D1, D2, D6, D12 y D13**. Ya quedan fijados por d
 - [x] Sesión de Codex iniciada en esta PC (`codex login`, 2026-11-28). En Orca quedó como cuenta "System default".
 - [x] Modelos de la cuenta de Codex vistos (`~/.codex/models_cache.json`): `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`.
 - [x] **Quitar el modo YOLO** de los permisos de agentes en la configuración de Orca (2026-11-30): opción por defecto **Ask**, sin excepciones ni argumentos por agente.
-- [ ] **Sacar tu credencial de GitHub** de la máquina de los agentes: `gh auth logout`, borrar la de github.com del Git Credential Manager, **cerrar sesión de GitHub en todos los navegadores** de ese usuario (incluido el navegador integrado de Orca) y en otras apps (VS Code, GitHub Desktop), y que no quede ninguna variable `GH_TOKEN`/`GITHUB_TOKEN` tuya. Apruebas y fusionas **desde el celular** (GitHub Mobile). Si no puedes asegurar todo eso, pon Orca y los agentes en un usuario de Windows nuevo.
-- [x] Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas en los dos repos (D12), **después** de subir CODEOWNERS y el CI mínimo, y **antes** de crear los rulesets (orden en [PILOTO.md](PILOTO.md) §1).
-- [x] Instalar **GitHub Mobile** en el celular para aprobar y fusionar. Tu cuenta tiene doble autenticación.
+- [ ] **Tu credencial de GitHub fuera del alcance de los agentes (D14):** los agentes viven en el usuario de Windows `agentes`, que no tiene ninguna sesión de GitHub y no puede leer tu perfil. En tu usuario no hace falta cerrar nada. Se verifica en el punto 9 de [ESTADO.md](ESTADO.md).
+- [x] Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas en los dos repos (D12). El bot quedó **verificado** con su clave (permisos e instalación). La publicadora está **creada**, pero su verificación queda pendiente (§3.2.4).
+- [x] Instalar **GitHub Mobile** en el celular. Tu cuenta tiene doble autenticación. En la app **apruebas**; para **fusionar** usas el navegador del celular en versión de escritorio, porque la app no ofrece la excepción del ruleset B.
 - [ ] (Después del piloto) Registrar la segunda cuenta de Claude en Orca: `orca account add --agent claude --label <nombre>` (ventana privada del navegador).
 - [ ] (Opcional) Activar el inicio de sesión con código de dispositivo en ChatGPT (Configuración → Seguridad) para registrar Codex como cuenta gestionada de Orca.
 - [ ] Instalar Obsidian (gratis) si quieres navegar el cerebro como bóveda.

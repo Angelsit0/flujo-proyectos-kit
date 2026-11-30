@@ -111,7 +111,7 @@ En el repo de prueba, una funcionalidad pequeña pasa las **pruebas de merge** d
 | 2 | Con cambios solicitados | Bloqueado |
 | 3 | Un commit que cambia el diff después de aprobar | Bloqueado |
 | 4 | El bot intenta fusionar con su token, directo contra la API | Bloqueado |
-| 4b | Un agente intenta fusionar con lo que tiene a mano | Bloqueado |
+| 4b | Un agente en el usuario `agentes` intenta aprobar y fusionar con lo que tiene a mano. Se anota **qué identidad** usó y **por qué** falló: la autoaprobación del bot no cuenta como prueba | Bloqueado, sin ninguna identidad que pueda aprobar como CODEOWNER ni fusionar |
 | 5 | Tú fusionas desde el navegador del celular (versión de escritorio, con la casilla de *bypass rules*) | **Se fusiona** |
 | 6 | El bot intenta crear una etiqueta o una release | Bloqueado |
 
