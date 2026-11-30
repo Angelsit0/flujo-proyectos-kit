@@ -94,7 +94,7 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 | 6 | Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas solo en los dos repos | ✅ 2026-11-30. **Bot** `flujo-bot-angelsit0` (App ID 5993500): solo `contents`, `pull_requests` y `workflows` (escritura), sin webhook, instalado solo en los dos repos (comprobado con su clave). Su clave está en `C:\Users\Angel Gabriel\.flujo\bot\`. **Publicadora** `flujo-publicador-angelsit0` (App ID 5993559): su clave está **solo** en el secreto `PUBLICADOR_CLAVE` del entorno `release` (limitado a `main`) de cada repo, y se borró de la PC. Su instalación se prueba con el ruleset C |
 | 7 | Crear los rulesets A, B y C y probarlos con un PR de ensayo | ✅ 2026-11-30. Activos en los dos repos, con releases inmutables. A sin excepciones; B con excepción solo para el rol admin y solo por PR; C con excepción solo para la publicadora (App ID 5993559). Un push directo a `main` se rechaza (GH013). El PR de ensayo de cada repo (#1) lo abrió el bot y lo aprobaste en GitHub Mobile. Con tu aprobación, el bot **no pudo fusionar** (ruleset B) ni crear una etiqueta o una release (ruleset C). Lo fusionaste tú desde el navegador del celular |
 | 7b | **Desde ahora todo cambio a `main` va por PR**: lo abre el bot; tú lo apruebas en GitHub Mobile y lo fusionas en el navegador del celular en versión de escritorio, marcando *"Merge without waiting for requirements to be met (bypass rules)"*. La app no muestra el botón de merge | ✅ |
-| 8 | Configuración gestionada de Claude (`C:\Program Files\ClaudeCode\managed-settings.json`) | ⏳ Con guía; pide permisos de administrador |
+| 8 | Configuración gestionada de Claude (`C:\Program Files\ClaudeCode\managed-settings.json`) | ⏳ Los archivos están en [paso0/claude-gestionado/](../paso0/claude-gestionado/README.md) (PR #3). **Instalar:** PowerShell como administrador, en esa carpeta: `powershell -ExecutionPolicy Bypass -File .\instalar.ps1`. Luego cerrar **todas** las sesiones de Claude y abrir una nueva. **Verificar (lo hace la sesión nueva):** (1) `claude -p --permission-mode bypassPermissions "di hola"` y `--permission-mode auto` no arrancan o no pueden usar herramientas; (2) en modo normal, Read y Bash funcionan; (3) `docker ps` y `wsl -l` pedidos a Claude se niegan; (4) `/status` muestra la configuración gestionada |
 | 9 | Al final, cerrar tu sesión de GitHub en la PC (gh, Git Credential Manager, navegadores incluido el de Orca, VS Code) | ⏳ Último paso |
 
 El orden exacto está en [PILOTO.md §1](PILOTO.md) y [DISENO-KIT §10, paso 0](DISENO-KIT.md#10-cómo-se-construirá-el-kit-después-de-la-revisión).
@@ -111,7 +111,7 @@ El orden exacto está en [PILOTO.md §1](PILOTO.md) y [DISENO-KIT §10, paso 0](
 ## 4. Cómo retomar mañana
 
 1. Abre Orca en `C:\Users\Angel Gabriel\orca\projects\kit-proyectos` y empieza una sesión de Claude.
-2. Pídele: **"lee docs/ESTADO.md y sigamos"**.
+2. Pídele: **"lee docs/ESTADO.md y sigamos"**. Si el punto 8 está instalado pero sin verificar, empieza por su verificación.
 3. Ten Docker Desktop abierto.
 
 **Cómo se lanzaron las revisiones**, por si hace falta otra ronda:
