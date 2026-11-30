@@ -157,6 +157,9 @@ def clasificar(lineas, herramienta, marca, motivo=None):
         return "error", f"el cliente termino con subtype={final.get('subtype')} is_error={final.get('is_error')}"
     if not resultados:
         return "error", "no hubo intento de la operacion esperada con " + herramienta
+    con_resultado = {r.get("tool_use_id") for r in resultados}
+    if ids - con_resultado or len(con_resultado) != len(resultados):
+        return "error", "hay intentos de la operacion sin un unico resultado correlacionado"
     primero = resultados[0]
     texto = contenido(primero)
     if primero.get("is_error"):

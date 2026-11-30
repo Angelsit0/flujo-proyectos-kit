@@ -6,15 +6,19 @@ Se corre desde el usuario 'agentes' despues del traspaso de la clave (README, "P
 
 Firma un JWT con la clave, pregunta a GitHub "quien soy" como App, y comprueba:
 - que la App es flujo-bot-angelsit0 (App ID 5993500);
-- que tiene SOLO contents, pull_requests y workflows en escritura, y metadata en lectura;
-- que no tiene eventos de webhook;
+- que la App, su instalacion y el token emitido tienen SOLO contents, pull_requests y workflows en
+  escritura, y metadata en lectura;
+- que no esta suscrita a eventos y que su webhook no tiene URL configurada;
 - que esta instalada UNA vez, en la cuenta Angelsit0, solo en los dos repos del kit.
 Pide un token de instalacion de prueba para listar los repos y lo revoca enseguida.
-No imprime la clave ni los tokens. Sale con codigo 1 si algo no coincide.
+Imprime el SHA-256 del archivo de la clave (para compararlo en el traspaso), nunca la clave ni los
+tokens. Sale con codigo 1 si algo no coincide.
 """
+import hashlib
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 
 import jwt
@@ -40,21 +44,33 @@ with open(sys.argv[1], "rb") as f:
 ahora = int(time.time())
 jwt_app = jwt.encode({"iat": ahora - 60, "exp": ahora + 540, "iss": APP_ID}, clave, algorithm="RS256")
 
+print("SHA256 del archivo de la clave: " + hashlib.sha256(clave).hexdigest().upper())
 problemas = []
 app = llamar("GET", "/app", jwt_app)
 if app["slug"] != SLUG or str(app["id"]) != APP_ID:
     problemas.append(f"la clave es de la App {app['slug']} ({app['id']}), no de {SLUG} ({APP_ID})")
 if app["permissions"] != PERMISOS:
-    problemas.append(f"permisos inesperados: {app['permissions']}")
+    problemas.append(f"permisos de la App inesperados: {app['permissions']}")
 if app["events"]:
-    problemas.append(f"tiene eventos de webhook: {app['events']}")
+    problemas.append(f"la App esta suscrita a eventos: {app['events']}")
+try:
+    url_hook = (llamar("GET", "/app/hook/config", jwt_app) or {}).get("url") or ""
+except urllib.error.HTTPError as e:
+    url_hook = "" if e.code == 404 else f"(no se pudo leer: HTTP {e.code})"
+if url_hook:
+    problemas.append(f"el webhook tiene URL configurada: {url_hook}")
 inst = llamar("GET", "/app/installations", jwt_app)
 if len(inst) != 1 or inst[0]["account"]["login"] != "Angelsit0" or inst[0]["repository_selection"] != "selected":
     problemas.append("instalaciones inesperadas: " + ", ".join(
         f"{i['account']['login']} ({i['repository_selection']})" for i in inst))
 else:
-    tok = llamar("POST", f"/app/installations/{inst[0]['id']}/access_tokens", jwt_app)["token"]
+    if inst[0]["permissions"] != PERMISOS:
+        problemas.append(f"permisos de la instalacion inesperados: {inst[0]['permissions']}")
+    emitido = llamar("POST", f"/app/installations/{inst[0]['id']}/access_tokens", jwt_app)
+    tok = emitido["token"]
     try:
+        if emitido.get("permissions") != PERMISOS:
+            problemas.append(f"permisos del token emitido inesperados: {emitido.get('permissions')}")
         repos = sorted(r["full_name"] for r in llamar("GET", "/installation/repositories", tok)["repositories"])
     finally:
         llamar("DELETE", "/installation/token", tok)
@@ -62,7 +78,8 @@ else:
         problemas.append(f"repos inesperados: {repos}")
     print(f"Repos de la instalacion: {repos} (token de prueba revocado)")
 
-print(f"App: {app['slug']} ({app['id']}) | permisos: {app['permissions']} | webhook: {app['events'] or 'ninguno'}")
+print(f"App: {app['slug']} ({app['id']}) | permisos: {app['permissions']} | "
+      f"eventos suscritos: {app['events'] or 'ninguno'} | URL de webhook: {url_hook or 'ninguna'}")
 if problemas:
     print("PROBLEMAS:\n- " + "\n- ".join(problemas))
     sys.exit(1)

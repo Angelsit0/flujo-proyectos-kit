@@ -120,16 +120,23 @@ function P([string]$r) {
   }
 }
 function T([string]$r) { $m = @(@(Get-Item -LiteralPath $r -Force) + @(Get-ChildItem -LiteralPath $r -Recurse -Force) | ForEach-Object { P $_.FullName }); if ($m) { throw ("No es seguro:`n" + ($m -join "`n")) } }
+# H: lo que HEREDARA lo que se cree adentro (ACE heredables). CREATOR OWNER pasa al dueno, que sera Administradores.
+function H([string]$r) {
+  foreach ($a in (Get-Item -LiteralPath $r -Force).GetAccessControl('Access').GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($a.AccessControlType -eq 'Allow' -and [int]$a.InheritanceFlags -ne 0 -and @($ok + 'S-1-3-0') -notcontains $a.IdentityReference.Value -and ([int]$a.FileSystemRights -band $w)) { "$r : $($a.IdentityReference.Value) podria escribir en lo que se cree adentro" }
+  }
+}
 $git = "$env:ProgramFiles\Git\cmd\git.exe"; $env:GIT_CONFIG_NOSYSTEM = '1'; $env:GIT_CONFIG_GLOBAL = 'NUL'
 $ic = "$env:SystemRoot\System32\icacls.exe"; $ps = "$PSHOME\powershell.exe"
 function Proteger([string]$r, [switch]$Todo) { $t = @(); if ($Todo) { $t = @('/T') }; & $ic $r /setowner '*S-1-5-32-544' @t /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls /setowner fallo.' }; & $ic $r /reset @t /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls /reset fallo.' } }
-$pm = @(P $env:ProgramFiles); if ($pm) { throw ('C:\Program Files no es seguro: ' + ($pm -join '; ')) }
+$pm = @(P $env:ProgramFiles) + @(H $env:ProgramFiles); if ($pm) { throw ('C:\Program Files no es seguro: ' + ($pm -join '; ')) }
 $d = "$env:ProgramFiles\flujo-instalador-" + $c.Substring(0, 12)
 if (Test-Path -LiteralPath $d) { throw "Ya existe $d. Revisalo y borralo a mano antes de seguir." }
 # A1. Carpeta nueva y vacia: se protege y se inspecciona ANTES de poner nada adentro.
 New-Item -ItemType Directory -Path $d | Out-Null
 Proteger $d
 T $d
+$hm = @(H $d); if ($hm) { throw ('La carpeta nueva heredaria permisos inseguros: ' + ($hm -join '; ')) }
 function G { $o = & $git -c "safe.directory=$d" -C $d @args; if ($LASTEXITCODE) { throw "git $($args -join ' ') fallo." }; $o }
 # A2. Descargar y comprobar origen y que el commit este en main (antes del checkout).
 & $git clone --quiet --no-checkout https://github.com/Angelsit0/flujo-proyectos-kit.git $d; if ($LASTEXITCODE) { throw 'git clone fallo.' }
@@ -144,6 +151,7 @@ $null = G update-index -q --really-refresh
 & $git -c "safe.directory=$d" -C $d diff-index --quiet $c --; if ($LASTEXITCODE) { throw 'La copia NO coincide con el commit.' }
 if (G status --porcelain --ignored) { throw 'La copia tiene archivos de mas.' }
 # A4. Proteger el arbol completo e inspeccionarlo ANTES de ejecutar cualquier archivo de la copia.
+$enl = @(Get-ChildItem -LiteralPath $d -Recurse -Force -Attributes ReparsePoint); if ($enl) { throw ('La copia tiene enlaces: ' + ($enl.FullName -join ', ')) }
 Proteger $d -Todo
 T $d
 "Copia verificada y protegida en $c"
@@ -194,46 +202,68 @@ Todo esto se hace **desde `instalador`**, en PowerShell como administrador. Nunc
 
 ### Si una instalación quedó a medias
 
-Por ejemplo, si se apagó la PC durante la instalación. El siguiente intento se detiene porque existe la marca `C:\Program Files\ClaudeCode.instalando`. Ábrela con el Bloc de notas: dice el commit y **qué respaldo usó**.
+Por ejemplo, si se apagó la PC durante la instalación. El siguiente intento se detiene porque existe la marca `C:\Program Files\ClaudeCode.instalando`. Ábrela con el Bloc de notas: dice el commit y **qué respaldo usó** (ese respaldo ya estaba verificado antes de tocar nada). Si ves `C:\Program Files\ClaudeCode.instalando.tmp` sin la marca, la instalación se cortó **antes** de activar: no se tocó nada instalado y el instalador la borra solo.
 
-**Caso 1: dice `respaldo=C:\Program Files\ClaudeCode.respaldo-…` (era una actualización).** Ese respaldo ya estaba verificado antes de tocar nada. Restáuralo y compáralo:
+Pega este bloque en PowerShell como administrador, desde `instalador`. Lee la marca, restaura según el caso y **solo quita la marca si todo se verifica**: archivos, manifiesto, inventario y permisos. Si algo no cuadra, se detiene y deja la marca.
 
 ```powershell
 & {
 $ErrorActionPreference = 'Stop'
-$r = 'PEGA_AQUI_LA_RUTA_DEL_RESPALDO'     # la linea respaldo= de la marca
-$d = 'C:\Program Files\ClaudeCode'
+$d = 'C:\Program Files\ClaudeCode'; $marca = 'C:\Program Files\ClaudeCode.instalando'
+$ic = "$env:SystemRoot\System32\icacls.exe"
 $archivos = 'guardias\modo.exe', 'guardias\exentos.txt', 'guardias\instalacion.json', 'managed-settings.json'
-Get-ChildItem $d -Recurse -File | Where-Object { $_.Name -like '*.nuevo' -or $_.Name -like '*.restaurar' } | Remove-Item -Force
-foreach ($a in $archivos) { Copy-Item -LiteralPath (Join-Path $r $a) -Destination (Join-Path $d $a) -Force }
-foreach ($a in $archivos) { if ((Get-FileHash (Join-Path $r $a)).Hash -ne (Get-FileHash (Join-Path $d $a)).Hash) { throw "$a no coincide con el respaldo" } }
-$extra = @(Get-ChildItem $d -Recurse -File | Where-Object { $archivos -notcontains $_.FullName.Substring($d.Length + 1) })
-if ($extra) { throw "Archivos de mas: $($extra.FullName -join ', ')" }
-& "$env:SystemRoot\System32\icacls.exe" $d /setowner '*S-1-5-32-544' /T /C /Q | Out-Null
-& "$env:SystemRoot\System32\icacls.exe" $d /reset /T /C /Q | Out-Null
-Remove-Item 'C:\Program Files\ClaudeCode.instalando'
-'Restaurado: los 4 archivos coinciden con el respaldo.'
+$ok = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+$w = 0x2 -bor 0x4 -bor 0x10 -bor 0x40 -bor 0x100 -bor 0x10000 -bor 0x40000 -bor 0x80000 -bor 0x40000000 -bor 0x10000000
+function Rel([string]$raiz) { $b = Split-Path -Parent (Get-ChildItem -LiteralPath $raiz -Force | Select-Object -First 1).FullName; @(Get-ChildItem -LiteralPath $raiz -Recurse -Force | ForEach-Object { $_.FullName.Substring($b.Length + 1) }) }
+function Bien([string]$raiz) {
+  # Inventario exacto (archivos y carpetas, incluidos ocultos), manifiesto con sus hashes y un solo SID exento.
+  if ((@(Rel $raiz | Sort-Object) -join '|') -ne (@(@($archivos) + 'guardias' | Sort-Object) -join '|')) { return "inventario de $raiz distinto del esperado" }
+  $m = Get-Content -LiteralPath (Join-Path $raiz 'guardias\instalacion.json') -Raw | ConvertFrom-Json
+  if ($m.kit -ne 'flujo-proyectos-kit' -or "$($m.exento)" -notmatch '^S-1-5-21-\d+-\d+-\d+-\d+$') { return "manifiesto de $raiz no valido" }
+  foreach ($a in 'guardias\modo.exe', 'guardias\exentos.txt', 'managed-settings.json') { if ($m.sha256.$a -ne (Get-FileHash -LiteralPath (Join-Path $raiz $a)).Hash) { return "$a de $raiz no coincide con su manifiesto" } }
+  $l = @(Get-Content -LiteralPath (Join-Path $raiz 'guardias\exentos.txt') | Where-Object { $_.Trim() }); if ($l.Count -ne 1 -or $l[0].Trim() -ne $m.exento) { return "exentos.txt de $raiz no es el del manifiesto" }
+  foreach ($i in @(Get-Item -LiteralPath $raiz -Force) + @(Get-ChildItem -LiteralPath $raiz -Recurse -Force)) {
+    if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { return "$($i.FullName) es un enlace" }
+    if ($ok -notcontains $i.GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value) { return "$($i.FullName) tiene un dueno no confiable" }
+    foreach ($a in $i.GetAccessControl('Access').GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) { if ($a.AccessControlType -eq 'Allow' -and -not ($a.PropagationFlags -band 2) -and $ok -notcontains $a.IdentityReference.Value -and ([int]$a.FileSystemRights -band $w)) { return "$($i.FullName): $($a.IdentityReference.Value) puede escribir" } }
+  }
+  return ''
+}
+function Proteger([string]$r) { & $ic $r /setowner '*S-1-5-32-544' /T /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls /setowner fallo' }; & $ic $r /reset /T /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls /reset fallo' } }
+if (-not (Test-Path -LiteralPath $marca)) { throw 'No hay marca: no hay nada a medias.' }
+$linea = @(Get-Content -LiteralPath $marca | Where-Object { $_ -like 'respaldo=*' })
+if ($linea.Count -ne 1) { throw 'La marca no tiene una linea respaldo= valida: revisa a mano.' }
+$r = $linea[0].Substring(9).Trim()
+if ($r -like '(primera instalacion*') {
+  # Caso 2: no habia nada antes. Se retira todo lo instalado.
+  if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }
+  if (Test-Path -LiteralPath $d) { throw "No se pudo retirar $d (algun archivo bloqueado). Cierra Claude en todas las sesiones y repite." }
+} else {
+  # Caso 1: actualizacion. Se restaura el respaldo verificado y se compara.
+  $p = Bien $r; if ($p) { throw "El respaldo no es valido: $p" }
+  if (Test-Path -LiteralPath $d) { Get-ChildItem -LiteralPath $d -Recurse -Force -File | Where-Object { $_.Name -like '*.nuevo' -or $_.Name -like '*.restaurar' } | Remove-Item -Force }
+  foreach ($a in $archivos) { New-Item -ItemType Directory -Force -Path (Split-Path -Parent (Join-Path $d $a)) | Out-Null; Copy-Item -LiteralPath (Join-Path $r $a) -Destination (Join-Path $d $a) -Force }
+  Proteger $d
+  foreach ($a in $archivos) { if ((Get-FileHash -LiteralPath (Join-Path $r $a)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $d $a)).Hash) { throw "$a no coincide con el respaldo" } }
+  $p = Bien $d; if ($p) { throw "La restauracion no es valida: $p" }
+}
+Remove-Item -LiteralPath $marca -Force
+'Recuperado y verificado. Ya puedes volver a instalar (paso 3 de "Instalar").'
 }
 ```
 
-**Caso 2: dice `respaldo=(primera instalacion, sin respaldo)`.** No había nada antes. Retira lo que haya quedado y la marca:
+**Antes de volver a instalar**, borra lo que haya quedado de la instalación cortada:
+- la copia de instalación: `Remove-Item -Recurse -Force 'C:\Program Files\flujo-instalador-<12 primeros del SHA>'`;
+- las carpetas `C:\Program Files\ClaudeCode.prep-*`.
 
-```powershell
-Remove-Item -Recurse -Force 'C:\Program Files\ClaudeCode' -ErrorAction SilentlyContinue
-Remove-Item 'C:\Program Files\ClaudeCode.instalando'
-```
-
-**En los dos casos**, antes de volver a instalar:
-- borra la copia de instalación que haya quedado (`Remove-Item -Recurse -Force 'C:\Program Files\flujo-instalador-<12 primeros del SHA>'`);
-- borra las carpetas `C:\Program Files\ClaudeCode.prep-*` que queden.
-
-Después repite el paso 3 de "Instalar".
-
-**Volver a una versión anterior** (sin que haya fallado nada): es el mismo procedimiento del caso 1, eligiendo una carpeta `C:\Program Files\ClaudeCode.respaldo-…`, y sin el último `Remove-Item` de la marca.
+**Volver a una versión anterior** (sin que haya fallado nada): crea a mano una marca con la línea `respaldo=C:\Program Files\ClaudeCode.respaldo-…` del respaldo que quieras y corre el mismo bloque.
 
 ## Preparar `agentes` (punto 8c de `docs/ESTADO.md`)
 
-**Por qué así.** El perfil de `agentes` lo controla `agentes`. Un administrador **no** debe cambiar permisos ni crear carpetas ahí, porque `agentes` podría tener preparado un enlace que redirija esa operación a otra parte, por ejemplo a tu perfil. Por eso `instalador` deja la clave en una "bandeja" que controlan los administradores, y la copia la hace **`agentes`, con sus propios permisos**.
+**Por qué así.** El perfil de `agentes` lo controla `agentes`. Un administrador **no** debe cambiar permisos ni crear carpetas ahí, porque `agentes` podría tener preparado un enlace que redirija esa operación a otra parte, por ejemplo a tu perfil. Por eso:
+1. primero **tú** compruebas que la clave es la del bot y anotas su huella;
+2. `instalador` la deja en una "bandeja" que controlan los administradores, y solo le da lectura a `agentes` **si la huella coincide**;
+3. la copia la hace **`agentes`, con sus propios permisos**.
 
 1. **Desde `agentes`** (inicia sesión con él):
    - instala Orca, Claude Code, Codex, `uv`, `specify-cli`, Gitleaks y OSV-Scanner;
@@ -241,49 +271,66 @@ Después repite el paso 3 de "Instalar".
    - inicia sesión en Claude y en Codex. **Nunca inicies sesión en GitHub** en ese usuario: ni con `gh`, ni con el navegador, ni con Orca.
 
    Después cierra sesión.
-2. **Desde `instalador`, PowerShell como administrador: dejar la clave en la bandeja.** Usa el nombre **exacto** de la clave del bot, nunca un comodín:
+2. **Desde tu usuario: comprobar la clave y anotar su huella.** Con el verificador del kit, en una terminal normal:
+
+   ```powershell
+   uv run --no-project --with "pyjwt[crypto]" python -I paso0\claude-gestionado\pruebas\verificar-bot.py 'C:\Users\Angel Gabriel\.flujo\bot\flujo-bot-angelsit0.2026-11-30.private-key.pem'
+   ```
+
+   Tiene que terminar en `OK`. **Anota la línea `SHA256 del archivo de la clave`**: es la huella. Cierra sesión.
+3. **Desde `instalador`, PowerShell como administrador: dejar la clave en la bandeja.** Usa el nombre **exacto** (sin comodines) y la huella anotada. La lectura para `agentes` se concede **solo después** de comprobar la huella:
 
    ```powershell
    & {
    $ErrorActionPreference = 'Stop'
    $origen = 'C:\Users\Angel Gabriel\.flujo\bot\flujo-bot-angelsit0.2026-11-30.private-key.pem'
+   $huella = 'PEGA_AQUI_LA_HUELLA_ANOTADA'
    $sidAg = (Get-LocalUser -Name 'agentes').SID.Value
    $man = Get-Content 'C:\Program Files\ClaudeCode\guardias\instalacion.json' -Raw | ConvertFrom-Json
    if ($sidAg -ne $man.agentes) { throw "El SID de 'agentes' ($sidAg) no es el de la instalacion ($($man.agentes))." }
+   $ic = "$env:SystemRoot\System32\icacls.exe"
    $b = "$env:ProgramFiles\flujo-traspaso-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
    New-Item -ItemType Directory -Path $b | Out-Null
-   $ic = "$env:SystemRoot\System32\icacls.exe"
    & $ic $b /setowner '*S-1-5-32-544' /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls fallo' }
-   & $ic $b /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*$($sidAg):(RX)" /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls fallo' }
+   & $ic $b /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls fallo' }
    $f = Join-Path $b 'bot.pem'
    Copy-Item -LiteralPath $origen -Destination $f
-   & $ic $f /grant:r "*$($sidAg):(R)" /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls fallo' }
+   $h = (Get-FileHash -LiteralPath $f).Hash
+   if ($h -ne $huella.Trim().ToUpper()) { Remove-Item -Recurse -Force $b; throw "La huella no coincide ($h). No se dio acceso; bandeja borrada." }
+   # Recien ahora, con la clave identificada: lectura para 'agentes' (carpeta solo para recorrerla; el archivo, lectura).
+   & $ic $b /grant "*$($sidAg):(RX)" /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls fallo' }
+   & $ic $f /grant "*$($sidAg):(R)" /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls fallo' }
    "Bandeja: $f"
-   "SHA256 del original: " + (Get-FileHash -LiteralPath $origen).Hash
-   "SHA256 en la bandeja: " + (Get-FileHash -LiteralPath $f).Hash
+   "Huella comprobada: $h"
    }
    ```
 
-   Anota la ruta de la bandeja y el SHA256. Los dos hashes tienen que ser iguales. Cierra sesión.
-3. **Desde `agentes`, en PowerShell normal (sin administrador): copiar y verificar la clave.**
+   Anota la ruta de la bandeja. Cierra sesión.
+4. **Desde `agentes`, en PowerShell normal (sin administrador): copiar y verificar.**
 
    ```powershell
-   $f = 'PEGA_AQUI_LA_RUTA_DE_LA_BANDEJA'      # ...\flujo-traspaso-xxxxxxxx\bot.pem
+   & {
+   $ErrorActionPreference = 'Stop'
+   $f = 'PEGA_AQUI_LA_RUTA_DE_LA_BANDEJA'         # ...\flujo-traspaso-xxxxxxxx\bot.pem
+   $huella = 'PEGA_AQUI_LA_HUELLA_ANOTADA'
    $dest = Join-Path $env:USERPROFILE '.flujo\bot'
    New-Item -ItemType Directory -Force -Path $dest | Out-Null
-   Copy-Item -LiteralPath $f -Destination (Join-Path $dest 'flujo-bot.pem')
-   (Get-FileHash (Join-Path $dest 'flujo-bot.pem')).Hash      # tiene que ser el SHA256 anotado
+   $k = Join-Path $dest 'flujo-bot.pem'
+   Copy-Item -LiteralPath $f -Destination $k
+   if ((Get-FileHash -LiteralPath $k).Hash -ne $huella.Trim().ToUpper()) { throw 'La copia no coincide con la huella.' }
+   # Quien puede leer la copia: solo agentes, SYSTEM y Administradores.
+   $yo = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+   $otros = @((Get-Item $k).GetAccessControl('Access').GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.AccessControlType -eq 'Allow' -and @($yo, 'S-1-5-18', 'S-1-5-32-544') -notcontains $_.IdentityReference.Value })
+   if ($otros) { throw ('Otros pueden leer la clave: ' + (($otros | ForEach-Object { $_.IdentityReference.Value }) -join ', ')) }
+   "Clave copiada en $k, con la huella correcta y permisos solo para ti, SYSTEM y Administradores."
+   }
    ```
 
-   Comprueba también que es **la clave del bot** y que el bot solo tiene lo que debe, con el verificador del kit. Tiene que terminar en `OK`:
-
-   ```powershell
-   uv run --no-project --with "pyjwt[crypto]" python -I <ruta del kit>\paso0\claude-gestionado\pruebas\verificar-bot.py (Join-Path $dest 'flujo-bot.pem')
-   ```
-4. **Limpiar**, solo si el paso 3 terminó en `OK`. Si algo falló, conserva el original.
+   Después confirma que es la del bot, con el verificador del kit. Tiene que terminar en `OK` y mostrar la misma huella: `uv run --no-project --with "pyjwt[crypto]" python -I <ruta del kit>\paso0\claude-gestionado\pruebas\verificar-bot.py $k`.
+5. **Limpiar**, solo si el paso 4 terminó en `OK`. Si algo falló, conserva el original.
    - Desde `instalador`, borra la bandeja: `Remove-Item -Recurse -Force '<ruta de la bandeja sin \bot.pem>'`.
    - Desde **tu** usuario, borra el original, con su nombre exacto: `Remove-Item 'C:\Users\Angel Gabriel\.flujo\bot\flujo-bot-angelsit0.2026-11-30.private-key.pem'`.
-5. Desde ahí, todo el trabajo del kit corre en `agentes`. Tu usuario queda solo para ti.
+6. Desde ahí, todo el trabajo del kit corre en `agentes`. Tu usuario queda solo para ti.
 
 ## Pendiente (no es de este paso)
 

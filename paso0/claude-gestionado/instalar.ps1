@@ -70,6 +70,19 @@ function Get-Problemas([string]$ruta) {
         }
     }
 }
+# Lo que HEREDARA lo que se cree dentro de $ruta (ACE heredables, incluidas las InheritOnly).
+# CREATOR OWNER (S-1-3-0) pasa al dueno, que Set-Seguro deja en Administradores.
+function Get-ProblemasHerencia([string]$ruta) {
+    foreach ($r in (Get-Item -LiteralPath $ruta -Force).GetAccessControl('Access').GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+        if ($r.AccessControlType -eq 'Allow' -and [int]$r.InheritanceFlags -ne 0 -and @($CONFIABLES + 'S-1-3-0') -notcontains $r.IdentityReference.Value -and ([int]$r.FileSystemRights -band $BITS_ESCRITURA)) {
+            "$ruta : $($r.IdentityReference.Value) podria escribir en lo que se cree adentro ($($r.FileSystemRights))"
+        }
+    }
+}
+function Test-Herencia([string]$ruta) {
+    $malos = @(Get-ProblemasHerencia $ruta)
+    if ($malos.Count -gt 0) { throw ("Heredaria permisos inseguros:`n" + ($malos -join "`n")) }
+}
 function Test-Protegido([string]$raiz, [switch]$SoloEste) {
     $todo = @(Get-Item -LiteralPath $raiz -Force)
     if (-not $SoloEste) { $todo += @(Get-ChildItem -LiteralPath $raiz -Recurse -Force) }
@@ -187,13 +200,16 @@ $SidExento = $exento.SID.Value
 if ($SidExento -notmatch $PATRON_SID) { throw "El SID de '$UsuarioExento' ($SidExento) no es de una cuenta de usuario." }
 if ($SidExento -eq $yo.User.Value) { throw 'El usuario exento no puede ser la cuenta instalador.' }
 Test-Protegido $env:ProgramFiles -SoloEste
+Test-Herencia $env:ProgramFiles
 $mutex = New-Object System.Threading.Mutex($false, 'Global\flujo-instalar-claude-gestionado')
 try { $tengoMutex = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengoMutex = $true }
 if (-not $tengoMutex) { throw 'Ya hay otra instalacion en curso.' }
 if (Test-Path -LiteralPath $MARCA) {
     throw ("Una instalacion anterior se interrumpio (existe $MARCA; dentro dice que respaldo uso). " +
-           'Sigue la seccion "Si quedo a medias" del README antes de volver a instalar.')
+           'Sigue la seccion "Si una instalacion quedo a medias" del README antes de volver a instalar.')
 }
+# Una marca temporal sin renombrar significa que se corto ANTES de activar: no se toco nada instalado.
+if (Test-Path -LiteralPath "$MARCA.tmp") { Remove-Item -LiteralPath "$MARCA.tmp" -Force }
 
 # --- 2. La copia ------------------------------------------------------------------------------
 if ($Commit -notmatch '^[0-9a-f]{40}$') { throw 'Pasa el SHA COMPLETO del commit (40 caracteres, en minusculas).' }
@@ -202,6 +218,8 @@ $repo = (Resolve-Path -LiteralPath (Join-Path $aqui '..\..')).Path
 if ((Split-Path -Parent $repo) -ne $env:ProgramFiles -or (Split-Path -Leaf $repo) -notlike 'flujo-instalador-*') {
     throw "Corre el instalador desde la copia del README (C:\Program Files\flujo-instalador-...), no desde $repo."
 }
+# Inspeccion de entrada: la copia tiene que llegar ya protegida (el bloque del README lo hace en A4).
+Test-Protegido $repo
 # Primero las operaciones de Git (algunas escriben en .git: indice, origin/main); despues se vuelve a
 # proteger el arbol completo y se inspecciona.
 if ((Invoke-Git rev-parse HEAD).Trim() -ne $Commit) { throw "La copia no esta en $Commit." }
@@ -257,6 +275,7 @@ $prep = Join-Path $env:ProgramFiles ('ClaudeCode.prep-' + [guid]::NewGuid().ToSt
 New-Item -ItemType Directory -Path $prep | Out-Null
 Set-Seguro $prep
 Test-Protegido $prep
+Test-Herencia $prep
 New-Item -ItemType Directory -Path (Join-Path $prep 'guardias') | Out-Null
 & $csc -nologo -optimize+ -r:System.Web.Extensions.dll "-out:$prep\guardias\modo.exe" (Join-Path $aqui 'guardias\modo.cs')
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar la guardia. No se cambio nada.' }
@@ -307,7 +326,10 @@ if ($hayAnterior) {
     Write-Host "Respaldo verificado en $respaldo"
 }
 # La marca se pone DESPUES del respaldo verificado y dice cual es, para recuperarse tras un reinicio.
-Set-Content -LiteralPath $MARCA -Value ("commit=$Commit`r`nrespaldo=" + $(if ($respaldo) { $respaldo } else { '(primera instalacion, sin respaldo)' }) + "`r`ninicio=$((Get-Date).ToString('s'))") -Encoding ASCII
+# Se escribe completa en un temporal y se renombra: nunca queda una marca a medio escribir.
+$marcaTmp = "$MARCA.tmp"
+Set-Content -LiteralPath $marcaTmp -Value ("commit=$Commit`r`nrespaldo=" + $(if ($respaldo) { $respaldo } else { '(primera instalacion, sin respaldo)' }) + "`r`ninicio=$((Get-Date).ToString('s'))") -Encoding ASCII
+Move-Item -LiteralPath $marcaTmp -Destination $MARCA
 try {
     Invoke-Activacion $prep $hayAnterior
     if (-not $hayAnterior) { $prep = $null }
@@ -320,7 +342,10 @@ try {
     Invoke-Pruebas $RUTA_GUARDIA   # instalador no esta exenta: la guardia instalada tiene que bloquearla
 } catch {
     $motivo = $_.Exception.Message
-    Restore-Anterior
+    try { Restore-Anterior } catch {
+        throw ("Fallo la activacion (motivo: $motivo) Y TAMBIEN la restauracion (motivo: $($_.Exception.Message)). " +
+               "La marca $MARCA queda puesta; respaldo: $(if ($respaldo) { $respaldo } else { 'ninguno (primera instalacion)' }). Sigue el README, 'Si una instalacion quedo a medias'.")
+    }
     throw "Fallo la activacion; se restauro lo anterior. Motivo: $motivo"
 }
 Remove-Item -LiteralPath $MARCA -Force

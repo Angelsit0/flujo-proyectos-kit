@@ -8,7 +8,12 @@ param(
     [switch]$Exento
 )
 $ErrorActionPreference = 'Stop'
-$casos = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'casos.json') -Raw | ConvertFrom-Json
+$casos = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'casos.json') -Raw | ConvertFrom-Json)
+# La serie tiene que estar completa: una lista vacia o recortada no puede "pasar".
+$MINIMO = 27
+if ($casos.Count -lt $MINIMO) { Write-Host "casos.json tiene $($casos.Count) casos; se esperan al menos $MINIMO."; exit 1 }
+foreach ($c in $casos) { if (-not $c.caso -or @(0, 2) -notcontains [int]$c.esperado) { Write-Host "Caso mal formado: $($c | ConvertTo-Json -Compress)"; exit 1 } }
+if (@($casos | Where-Object { [int]$_.esperado -eq 2 }).Count -lt 20) { Write-Host 'Faltan casos que deben bloquear.'; exit 1 }
 $fallos = 0
 foreach ($c in $casos) {
     if ($c.PSObject.Properties.Name -contains 'texto') { $entrada = [string]$c.texto }

@@ -29,7 +29,7 @@ function Get-Temporales { @(Get-ChildItem $DESTINO -Recurse -File -ErrorAction S
 # Escenario: $anterior = hay instalacion previa; $fallarEn = archivo (1..4) cuyo Replace falla
 # (0 = ninguno); $persistente = el bloqueo sigue durante la restauracion; $falloVerif = falla la
 # verificacion posterior (para la primera instalacion).
-function Invoke-Escenario([string]$nombre, [bool]$anterior, [int]$fallarEn, [bool]$persistente, [bool]$falloVerif) {
+function Invoke-Escenario([string]$nombre, [string]$esperado, [bool]$anterior, [int]$fallarEn, [bool]$persistente, [bool]$falloVerif) {
     $base = Join-Path ([IO.Path]::GetTempPath()) ('flujo-act-' + [guid]::NewGuid().ToString('N'))
     $script:DESTINO = Join-Path $base 'ClaudeCode'; $script:MARCA = Join-Path $base 'marca'
     $prepE = Join-Path $base 'prep'
@@ -57,16 +57,17 @@ function Invoke-Escenario([string]$nombre, [bool]$anterior, [int]$fallarEn, [boo
     } finally { if ($bloqueo) { $bloqueo.Dispose() } }
 
     $marca = Test-Path $MARCA
+    # Primero: paso lo que el escenario espera? Si no, ninguna otra comprobacion cuenta como acierto.
+    Comprobar "$($nombre): resultado '$resultado' (esperado '$esperado')" ($resultado -eq $esperado)
+    if ($resultado -ne $esperado) { Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue; return }
     switch ($resultado) {
         'activado' {
-            Comprobar "$($nombre): se activa" $true
             Comprobar "$($nombre): los 4 archivos son los nuevos" (Test-MismosHashes $DESTINO $hashesNuevos)
             Comprobar "$($nombre): el manifiesto nuevo coincide" (Test-Manifiesto $DESTINO)
             Comprobar "$($nombre): se retira la marca" (-not $marca)
         }
         'restaurado' {
             if ($anterior) {
-                Comprobar "$($nombre): se restaura" $true
                 Comprobar "$($nombre): los 4 archivos son exactamente los anteriores" (Test-MismosHashes $DESTINO $hashesAnteriores)
                 Comprobar "$($nombre): el manifiesto anterior coincide" (Test-Manifiesto $DESTINO)
             } else {
@@ -75,18 +76,18 @@ function Invoke-Escenario([string]$nombre, [bool]$anterior, [int]$fallarEn, [boo
             Comprobar "$($nombre): se retira la marca" (-not $marca)
         }
         'restauracion-fallida' {
-            Comprobar "$($nombre): la restauracion falla y lo avisa" $persistente
             Comprobar "$($nombre): la marca QUEDA puesta para revisar a mano" $marca
+            Write-Host ("       (temporales que quedaron para revisar a mano: {0})" -f (Get-Temporales))
         }
     }
-    if (Test-Path $DESTINO) { Comprobar "$($nombre): no quedan temporales (.nuevo / .restaurar)" ((Get-Temporales) -eq 0 -or $resultado -eq 'restauracion-fallida') }
+    if ((Test-Path $DESTINO) -and $resultado -ne 'restauracion-fallida') { Comprobar "$($nombre): no quedan temporales (.nuevo / .restaurar)" ((Get-Temporales) -eq 0) }
     Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-Invoke-Escenario 'actualizacion sin fallo' $true 0 $false $false
-foreach ($n in 1..4) { Invoke-Escenario "actualizacion, falla el archivo $n de 4" $true $n $false $false }
-Invoke-Escenario 'actualizacion, bloqueo PERSISTENTE en el archivo 2' $true 2 $true $false
-Invoke-Escenario 'primera instalacion sin fallo' $false 0 $false $false
-Invoke-Escenario 'primera instalacion, falla la verificacion' $false 0 $false $true
+Invoke-Escenario 'actualizacion sin fallo' 'activado' $true 0 $false $false
+foreach ($n in 1..4) { Invoke-Escenario "actualizacion, falla el archivo $n de 4" 'restaurado' $true $n $false $false }
+Invoke-Escenario 'actualizacion, bloqueo PERSISTENTE en el archivo 2' 'restauracion-fallida' $true 2 $true $false
+Invoke-Escenario 'primera instalacion sin fallo' 'activado' $false 0 $false $false
+Invoke-Escenario 'primera instalacion, falla la verificacion' 'restaurado' $false 0 $false $true
 Write-Host "$fallos fallos"
 if ($fallos) { exit 1 }
