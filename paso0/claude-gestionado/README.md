@@ -32,6 +32,7 @@
 | `pruebas/casos.json` y `pruebas/probar-guardia.ps1` | Los 27 casos de la guardia. El instalador los corre sobre la guardia preparada como **no exento** (la cuenta `instalador` no está exenta) y, con una copia aparte que exime a `instalador`, el camino exento |
 | `pruebas/probar-con-claude.py` | La prueba con Claude Code real (ver "Probado") |
 | `pruebas/probar-actualizacion.ps1` | La prueba, sin administrador, de la actualización y la restauración (ver "Probado") |
+| `pruebas/verificar-bot.py` | Comprueba, desde `agentes`, que la clave traspasada es la del bot y que el bot solo tiene sus permisos y sus dos repos |
 | `crear-usuario-agentes.ps1` | Crea `agentes` como usuario **estándar** (solo en el grupo Usuarios) y muestra su SID. Si `agentes` ya existe, **no lo toca y se detiene**, salvo que confirmes su SID con `-AceptarExistente`. Siempre verifica que esté habilitado y que esté **solo** en Usuarios. Los grupos se buscan por SID |
 | `instalar.ps1` | Solo corre en la cuenta `instalador`. Con `-SoloVerificar`, comprueba la cuenta, la carpeta y la copia. Sin él, instala: prepara y prueba la guardia, respalda, activa con reemplazo atómico, verifica y, si algo falla, restaura. Reconoce sus instalaciones anteriores por un manifiesto con hashes y exige que solo Administradores, SYSTEM y TrustedInstaller sean dueños o puedan escribir |
 
@@ -43,9 +44,10 @@
 - **Con Claude Code 2.1.332 real** (`pruebas/probar-con-claude.py`): 13 de 13. El hook va en la configuración de un proyecto temporal, así que no toca la PC. El probador:
   - lee los eventos reales de Claude (`stream-json`), no lo que responde el modelo;
   - exige que el último evento sea un `result` de éxito;
-  - solo cuenta el intento de la **operación del caso** (ese archivo o ese comando);
+  - solo cuenta el intento de la **operación exacta del caso** (la ruta de ese archivo o ese comando completo), con un ID válido;
   - exige que el error **empiece** con `PreToolUse:<herramienta> hook error`;
-  - rechaza un intento posterior que haya funcionado;
+  - en los bloqueos de la guardia exige **el motivo de ese caso** (por ejemplo, `'auto' no esta permitido`);
+  - rechaza cualquier intento posterior de la misma operación que haya funcionado;
   - guarda los eventos completos de cada caso como evidencia.
 
   | Caso | Resultado |
@@ -57,7 +59,11 @@
   | Sin hook (control) | Pasa: lo bloqueado arriba lo bloquea la guardia |
 
   **Hallazgo:** el hook tiene que llevar `command` **más `args`**. Sin `args`, Claude Code pasa el comando por una shell, la ruta con espacios (`Program Files`) se rompe y el hook falla. Como falla cerrado, eso bloquearía todo. `--guardia-modo` no lo usa la guardia: está para que Claude ejecute el programa directamente.
-- **Actualización y restauración en Windows PowerShell 5.1** (`pruebas/probar-actualizacion.ps1`, sin administrador, sobre una instalación simulada): 0 fallos en 5 escenarios, una actualización normal y un fallo inducido en cada uno de los 4 archivos. En cada fallo quedan **exactamente** los archivos anteriores, comprobados por hash, la marca se retira y no quedan temporales. **Hallazgo:** en PowerShell 5.1, `[IO.File]::Replace(..., $null)` falla, porque `$null` llega como `""`. Por eso el instalador usa `NullString`.
+- **Actualización y restauración en Windows PowerShell 5.1** (`pruebas/probar-actualizacion.ps1`, sin administrador, sobre instalaciones simuladas). Usa las funciones **reales** del instalador (`Invoke-Activacion` y `Restore-Anterior`). 0 fallos en 8 escenarios:
+  - una actualización normal;
+  - un fallo inducido en cada uno de los 4 archivos: quedan **exactamente** los archivos anteriores, comprobados por hash, y se retira la marca;
+  - un bloqueo que **persiste** durante la restauración: falla, lo avisa y **deja la marca puesta**;
+  - una primera instalación normal, y otra cuya verificación falla: se retira por completo. **Hallazgo:** en PowerShell 5.1, `[IO.File]::Replace(..., $null)` falla, porque `$null` llega como `""`. Por eso el instalador usa `NullString`.
 - **Permisos por lista cerrada:** una concesión de escritura a un SID cualquiera, o un dueño que no sea Administradores, SYSTEM o TrustedInstaller, se detecta. Administradores con control total y Usuarios con lectura y ejecución, no.
 
 ## Instalar
@@ -96,35 +102,53 @@ $aceptarAgentes = ''                      # solo si 'agentes' ya existia y lo re
 $ErrorActionPreference = 'Stop'
 $env:PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
 $yo = [Security.Principal.WindowsIdentity]::GetCurrent()
-if ($yo.Name -notmatch '\\instalador$') { throw "Esto se corre en la cuenta 'instalador' (estas como $($yo.Name))." }
+$inst = Get-LocalUser -Name 'instalador' -ErrorAction SilentlyContinue
+if (-not $inst -or $yo.User.Value -ne $inst.SID.Value) { throw "Esto se corre en la cuenta LOCAL 'instalador' (estas como $($yo.Name))." }
 if (-not ([Security.Principal.WindowsPrincipal]$yo).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Abre PowerShell como administrador.' }
 if (-not [Environment]::Is64BitProcess) { throw 'Usa Windows PowerShell de 64 bits.' }
 if ($c -notmatch '^[0-9a-f]{40}$') { throw 'Pega el SHA COMPLETO (40 caracteres, en minusculas).' }
-$ti = 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'
-if ((Get-Item -LiteralPath $env:ProgramFiles).GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $ti) { throw 'C:\Program Files no es de TrustedInstaller.' }
+# Lista cerrada: solo Administradores, SYSTEM y TrustedInstaller pueden ser duenos o escribir.
+$ok = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+$w = 0x2 -bor 0x4 -bor 0x10 -bor 0x40 -bor 0x100 -bor 0x10000 -bor 0x40000 -bor 0x80000 -bor 0x40000000 -bor 0x10000000
+function P([string]$r) {
+  $i = Get-Item -LiteralPath $r -Force
+  if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { return "$r es un enlace" }
+  $o = $i.GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value
+  if ($ok -notcontains $o) { "$r : dueno $o" }
+  foreach ($a in $i.GetAccessControl('Access').GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($a.AccessControlType -eq 'Allow' -and -not ($a.PropagationFlags -band 2) -and $ok -notcontains $a.IdentityReference.Value -and ([int]$a.FileSystemRights -band $w)) { "$r : $($a.IdentityReference.Value) escribe" }
+  }
+}
+function T([string]$r) { $m = @(@(Get-Item -LiteralPath $r -Force) + @(Get-ChildItem -LiteralPath $r -Recurse -Force) | ForEach-Object { P $_.FullName }); if ($m) { throw ("No es seguro:`n" + ($m -join "`n")) } }
 $git = "$env:ProgramFiles\Git\cmd\git.exe"; $env:GIT_CONFIG_NOSYSTEM = '1'; $env:GIT_CONFIG_GLOBAL = 'NUL'
 $ic = "$env:SystemRoot\System32\icacls.exe"; $ps = "$PSHOME\powershell.exe"
+function Proteger([string]$r, [switch]$Todo) { $t = @(); if ($Todo) { $t = @('/T') }; & $ic $r /setowner '*S-1-5-32-544' @t /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls /setowner fallo.' }; & $ic $r /reset @t /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls /reset fallo.' } }
+$pm = @(P $env:ProgramFiles); if ($pm) { throw ('C:\Program Files no es seguro: ' + ($pm -join '; ')) }
 $d = "$env:ProgramFiles\flujo-instalador-" + $c.Substring(0, 12)
 if (Test-Path -LiteralPath $d) { throw "Ya existe $d. Revisalo y borralo a mano antes de seguir." }
+# A1. Carpeta nueva y vacia: se protege y se inspecciona ANTES de poner nada adentro.
+New-Item -ItemType Directory -Path $d | Out-Null
+Proteger $d
+T $d
 function G { $o = & $git -c "safe.directory=$d" -C $d @args; if ($LASTEXITCODE) { throw "git $($args -join ' ') fallo." }; $o }
-# A. Descargar, proteger y verificar la copia (no ejecuta nada del repo)
+# A2. Descargar y comprobar origen y que el commit este en main (antes del checkout).
 & $git clone --quiet --no-checkout https://github.com/Angelsit0/flujo-proyectos-kit.git $d; if ($LASTEXITCODE) { throw 'git clone fallo.' }
-& $ic $d /setowner '*S-1-5-32-544' /T /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls /setowner fallo.' }
-& $ic $d /reset /T /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls /reset fallo.' }
 if ((G remote get-url origin).Trim() -ne 'https://github.com/Angelsit0/flujo-proyectos-kit.git') { throw 'Origen inesperado.' }
 & $git -c "safe.directory=$d" -C $d merge-base --is-ancestor $c refs/remotes/origin/main
 if ($LASTEXITCODE -eq 1) { throw "El commit $c no esta en main: aprueba y fusiona el PR primero." }; if ($LASTEXITCODE) { throw 'git merge-base fallo.' }
+# A3. Checkout y verificacion del contenido contra el commit.
 $null = G checkout --quiet $c
-& $ic $d /setowner '*S-1-5-32-544' /T /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls /setowner fallo.' }
-& $ic $d /reset /T /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls /reset fallo.' }
 if ((G rev-parse HEAD).Trim() -ne $c) { throw 'HEAD no es el commit pedido.' }
 $null = G fsck --full --strict --no-dangling
 $null = G update-index -q --really-refresh
 & $git -c "safe.directory=$d" -C $d diff-index --quiet $c --; if ($LASTEXITCODE) { throw 'La copia NO coincide con el commit.' }
 if (G status --porcelain --ignored) { throw 'La copia tiene archivos de mas.' }
-"Copia verificada en $c"
+# A4. Proteger el arbol completo e inspeccionarlo ANTES de ejecutar cualquier archivo de la copia.
+Proteger $d -Todo
+T $d
+"Copia verificada y protegida en $c"
 $s = "$d\paso0\claude-gestionado"
-# Verificacion previa con el instalador ya verificado (cuenta, carpetas y copia), ANTES de crear nada
+# Verificacion previa con el instalador ya verificado. Actualiza metadatos de Git del clon y lo vuelve a proteger; no crea cuentas ni politicas.
 & $ps -NoProfile -ExecutionPolicy Bypass -File "$s\instalar.ps1" -Commit $c -UsuarioExento $tuUsuario -SoloVerificar
 if ($LASTEXITCODE) { throw 'La verificacion previa fallo.' }
 # B. Crear o verificar el usuario 'agentes' (te pide su contrasena si es nuevo)
@@ -141,12 +165,12 @@ Remove-Item -LiteralPath $d -Recurse -Force
 ```
 
 `instalar.ps1` hace esto, en orden:
-1. Solo corre en la cuenta `instalador`, como administrador. Comprueba `C:\Program Files` y se detiene si una instalación anterior quedó a medias (marca `C:\Program Files\ClaudeCode.instalando`).
-2. Vuelve a verificar la copia: protegida, limpia, en el commit exacto y con ese commit en `main`. Verifica que `agentes` sea estándar.
+1. Solo corre en la cuenta **local** `instalador` (comprobada por SID), como administrador. Comprueba `C:\Program Files` y se detiene si una instalación anterior quedó a medias (marca `C:\Program Files\ClaudeCode.instalando`).
+2. Vuelve a verificar la copia: limpia, en el commit exacto y con ese commit en `main`. Al final la vuelve a proteger y la inspecciona. Verifica que `agentes` sea estándar.
 3. Te pide escribir **SI** para confirmar que el usuario exento es el tuyo.
 4. Se detiene ante cualquier política de Claude que **no** sea una instalación de este kit, reconocida por su manifiesto y sus hashes.
 5. Prepara la guardia en una carpeta protegida y comprueba que `exentos.txt` tenga exactamente tu SID. Le corre los 27 casos como no exento, y el camino exento con una copia aparte.
-6. Pone la marca de instalación en curso, respalda lo anterior y compara el respaldo con sus hashes.
+6. Respalda lo anterior y compara el respaldo con sus hashes. Recién entonces pone la marca de instalación en curso, que anota qué respaldo usó.
 7. Activa la configuración. La primera vez, renombra la carpeta preparada. En una actualización, reemplaza cada archivo de forma atómica, con el JSON al final: nunca queda sin configuración.
 8. Verifica el manifiesto, que **solo** Administradores, SYSTEM y TrustedInstaller sean dueños o puedan escribir, y prueba la guardia instalada. Si todo cuadra, quita la marca.
 
@@ -155,8 +179,8 @@ Si algo falla antes de activar, **no cambia nada**. Si falla al activar o al ver
 ### 4. Después
 
 1. **Cierra la ventana de PowerShell**: el bloque deja variables de entorno cambiadas en esa consola.
-2. Sigue en `instalador` con el **traspaso de la clave del bot** (ver "Preparar `agentes`").
-3. Cierra sesión y entra con **tu** usuario. Abre una sesión nueva de Claude y comprueba que funciona igual que antes.
+2. Cierra sesión y entra con **tu** usuario. Abre una sesión nueva de Claude y comprueba que funciona igual que antes.
+3. Sigue con "Preparar `agentes`", más abajo.
 
 **Para una actualización futura:** cierra sesión en tu usuario, entra como `instalador` y repite el paso 3 con el SHA nuevo. El instalador reconoce su instalación anterior por el manifiesto y la reemplaza con respaldo.
 
@@ -166,31 +190,100 @@ Todo esto se hace **desde `instalador`**, en PowerShell como administrador. Nunc
 
 - **Desactivar la guardia:** `Rename-Item 'C:\Program Files\ClaudeCode\managed-settings.json' managed-settings.json.desactivado`. Desactiva la guardia al instante, sin Claude ni scripts.
 - **Reactivarla:** `Rename-Item 'C:\Program Files\ClaudeCode\managed-settings.json.desactivado' managed-settings.json`. Mientras esté desactivada, el instalador no la reconoce y se detiene: reactívala antes de actualizar.
-- **Volver a la versión anterior:** el instalador guarda la anterior en `C:\Program Files\ClaudeCode.respaldo-<fecha>-<id>`. Copia sus cuatro archivos sobre `C:\Program Files\ClaudeCode`. Después comprueba que los hashes coincidan con los de su `guardias\instalacion.json`: `Get-FileHash` sobre `modo.exe`, `exentos.txt` y `managed-settings.json`.
-- **Si quedó a medias** (por ejemplo, se apagó la PC durante la instalación): queda la marca `C:\Program Files\ClaudeCode.instalando` y el siguiente intento se detiene. Revisa `C:\Program Files\ClaudeCode` y sus respaldos. Cuando esté en orden (o restaurado), borra la marca y vuelve a instalar.
-- La guardia **falla cerrada**: si Claude Code no logra ejecutarla, bloquea las herramientas de **todos** los usuarios, también las tuyas. Por eso se prueba con Claude Code real antes de instalarla, y por eso desactivarla es solo renombrar el JSON.
+- **La guardia falla cerrada:** si Claude Code no logra ejecutarla, bloquea las herramientas de **todos** los usuarios, también las tuyas. Por eso se prueba con Claude Code real antes de instalarla, y por eso desactivarla es solo renombrar el JSON.
+
+### Si una instalación quedó a medias
+
+Por ejemplo, si se apagó la PC durante la instalación. El siguiente intento se detiene porque existe la marca `C:\Program Files\ClaudeCode.instalando`. Ábrela con el Bloc de notas: dice el commit y **qué respaldo usó**.
+
+**Caso 1: dice `respaldo=C:\Program Files\ClaudeCode.respaldo-…` (era una actualización).** Ese respaldo ya estaba verificado antes de tocar nada. Restáuralo y compáralo:
+
+```powershell
+& {
+$ErrorActionPreference = 'Stop'
+$r = 'PEGA_AQUI_LA_RUTA_DEL_RESPALDO'     # la linea respaldo= de la marca
+$d = 'C:\Program Files\ClaudeCode'
+$archivos = 'guardias\modo.exe', 'guardias\exentos.txt', 'guardias\instalacion.json', 'managed-settings.json'
+Get-ChildItem $d -Recurse -File | Where-Object { $_.Name -like '*.nuevo' -or $_.Name -like '*.restaurar' } | Remove-Item -Force
+foreach ($a in $archivos) { Copy-Item -LiteralPath (Join-Path $r $a) -Destination (Join-Path $d $a) -Force }
+foreach ($a in $archivos) { if ((Get-FileHash (Join-Path $r $a)).Hash -ne (Get-FileHash (Join-Path $d $a)).Hash) { throw "$a no coincide con el respaldo" } }
+$extra = @(Get-ChildItem $d -Recurse -File | Where-Object { $archivos -notcontains $_.FullName.Substring($d.Length + 1) })
+if ($extra) { throw "Archivos de mas: $($extra.FullName -join ', ')" }
+& "$env:SystemRoot\System32\icacls.exe" $d /setowner '*S-1-5-32-544' /T /C /Q | Out-Null
+& "$env:SystemRoot\System32\icacls.exe" $d /reset /T /C /Q | Out-Null
+Remove-Item 'C:\Program Files\ClaudeCode.instalando'
+'Restaurado: los 4 archivos coinciden con el respaldo.'
+}
+```
+
+**Caso 2: dice `respaldo=(primera instalacion, sin respaldo)`.** No había nada antes. Retira lo que haya quedado y la marca:
+
+```powershell
+Remove-Item -Recurse -Force 'C:\Program Files\ClaudeCode' -ErrorAction SilentlyContinue
+Remove-Item 'C:\Program Files\ClaudeCode.instalando'
+```
+
+**En los dos casos**, antes de volver a instalar:
+- borra la copia de instalación que haya quedado (`Remove-Item -Recurse -Force 'C:\Program Files\flujo-instalador-<12 primeros del SHA>'`);
+- borra las carpetas `C:\Program Files\ClaudeCode.prep-*` que queden.
+
+Después repite el paso 3 de "Instalar".
+
+**Volver a una versión anterior** (sin que haya fallado nada): es el mismo procedimiento del caso 1, eligiendo una carpeta `C:\Program Files\ClaudeCode.respaldo-…`, y sin el último `Remove-Item` de la marca.
 
 ## Preparar `agentes` (punto 8c de `docs/ESTADO.md`)
 
-1. **Primer inicio de sesión de `agentes`:** entra una vez como `agentes` para que Windows cree su perfil. Cierra sesión.
-2. **Traspaso de la clave del bot (desde `instalador`, PowerShell como administrador).** `agentes` no puede leer tu perfil, así que la copia la hace `instalador`:
+**Por qué así.** El perfil de `agentes` lo controla `agentes`. Un administrador **no** debe cambiar permisos ni crear carpetas ahí, porque `agentes` podría tener preparado un enlace que redirija esa operación a otra parte, por ejemplo a tu perfil. Por eso `instalador` deja la clave en una "bandeja" que controlan los administradores, y la copia la hace **`agentes`, con sus propios permisos**.
 
-   ```powershell
-   $origen = 'C:\Users\Angel Gabriel\.flujo\bot'
-   $destino = 'C:\Users\agentes\.flujo\bot'
-   New-Item -ItemType Directory -Force $destino | Out-Null
-   Copy-Item "$origen\*.pem" $destino
-   icacls 'C:\Users\agentes\.flujo' /inheritance:r /grant:r 'agentes:(OI)(CI)F' 'SYSTEM:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T
-   Get-FileHash "$origen\*.pem", "$destino\*.pem"
-   ```
-
-   Los dos hashes tienen que coincidir. Después, **borra la clave de tu usuario**: `Remove-Item 'C:\Users\Angel Gabriel\.flujo\bot\*.pem'`.
-3. **Desde `agentes`:**
+1. **Desde `agentes`** (inicia sesión con él):
    - instala Orca, Claude Code, Codex, `uv`, `specify-cli`, Gitleaks y OSV-Scanner;
    - pon Orca en **Ask** y crea su propio `~/.wslconfig`;
-   - inicia sesión en Claude y en Codex. **Nunca inicies sesión en GitHub** en ese usuario: ni con `gh`, ni con el navegador, ni con Orca;
-   - comprueba que la clave del bot está en `C:\Users\agentes\.flujo\bot\`.
-4. Desde ahí, todo el trabajo del kit corre en `agentes`. Tu usuario queda solo para ti.
+   - inicia sesión en Claude y en Codex. **Nunca inicies sesión en GitHub** en ese usuario: ni con `gh`, ni con el navegador, ni con Orca.
+
+   Después cierra sesión.
+2. **Desde `instalador`, PowerShell como administrador: dejar la clave en la bandeja.** Usa el nombre **exacto** de la clave del bot, nunca un comodín:
+
+   ```powershell
+   & {
+   $ErrorActionPreference = 'Stop'
+   $origen = 'C:\Users\Angel Gabriel\.flujo\bot\flujo-bot-angelsit0.2026-11-30.private-key.pem'
+   $sidAg = (Get-LocalUser -Name 'agentes').SID.Value
+   $man = Get-Content 'C:\Program Files\ClaudeCode\guardias\instalacion.json' -Raw | ConvertFrom-Json
+   if ($sidAg -ne $man.agentes) { throw "El SID de 'agentes' ($sidAg) no es el de la instalacion ($($man.agentes))." }
+   $b = "$env:ProgramFiles\flujo-traspaso-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
+   New-Item -ItemType Directory -Path $b | Out-Null
+   $ic = "$env:SystemRoot\System32\icacls.exe"
+   & $ic $b /setowner '*S-1-5-32-544' /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls fallo' }
+   & $ic $b /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' "*$($sidAg):(RX)" /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls fallo' }
+   $f = Join-Path $b 'bot.pem'
+   Copy-Item -LiteralPath $origen -Destination $f
+   & $ic $f /grant:r "*$($sidAg):(R)" /C /Q | Out-Null; if ($LASTEXITCODE) { throw 'icacls fallo' }
+   "Bandeja: $f"
+   "SHA256 del original: " + (Get-FileHash -LiteralPath $origen).Hash
+   "SHA256 en la bandeja: " + (Get-FileHash -LiteralPath $f).Hash
+   }
+   ```
+
+   Anota la ruta de la bandeja y el SHA256. Los dos hashes tienen que ser iguales. Cierra sesión.
+3. **Desde `agentes`, en PowerShell normal (sin administrador): copiar y verificar la clave.**
+
+   ```powershell
+   $f = 'PEGA_AQUI_LA_RUTA_DE_LA_BANDEJA'      # ...\flujo-traspaso-xxxxxxxx\bot.pem
+   $dest = Join-Path $env:USERPROFILE '.flujo\bot'
+   New-Item -ItemType Directory -Force -Path $dest | Out-Null
+   Copy-Item -LiteralPath $f -Destination (Join-Path $dest 'flujo-bot.pem')
+   (Get-FileHash (Join-Path $dest 'flujo-bot.pem')).Hash      # tiene que ser el SHA256 anotado
+   ```
+
+   Comprueba también que es **la clave del bot** y que el bot solo tiene lo que debe, con el verificador del kit. Tiene que terminar en `OK`:
+
+   ```powershell
+   uv run --no-project --with "pyjwt[crypto]" python -I <ruta del kit>\paso0\claude-gestionado\pruebas\verificar-bot.py (Join-Path $dest 'flujo-bot.pem')
+   ```
+4. **Limpiar**, solo si el paso 3 terminó en `OK`. Si algo falló, conserva el original.
+   - Desde `instalador`, borra la bandeja: `Remove-Item -Recurse -Force '<ruta de la bandeja sin \bot.pem>'`.
+   - Desde **tu** usuario, borra el original, con su nombre exacto: `Remove-Item 'C:\Users\Angel Gabriel\.flujo\bot\flujo-bot-angelsit0.2026-11-30.private-key.pem'`.
+5. Desde ahí, todo el trabajo del kit corre en `agentes`. Tu usuario queda solo para ti.
 
 ## Pendiente (no es de este paso)
 

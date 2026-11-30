@@ -22,6 +22,10 @@ if (-not ([Security.Principal.WindowsPrincipal]$yo).IsInRole([Security.Principal
     throw 'Abre PowerShell como administrador y vuelve a correr este script.'
 }
 if (-not [Environment]::Is64BitProcess) { throw 'Usa Windows PowerShell de 64 bits.' }
+$cuentaInstalador = Get-LocalUser -Name 'instalador' -ErrorAction SilentlyContinue
+if (-not $cuentaInstalador -or $yo.User.Value -ne $cuentaInstalador.SID.Value) {
+    throw "Esto se corre desde la cuenta LOCAL 'instalador' (estas como $($yo.Name)). Ver README."
+}
 
 function Get-GruposDe([string]$sidUsuario) {
     Get-LocalGroup | Where-Object {

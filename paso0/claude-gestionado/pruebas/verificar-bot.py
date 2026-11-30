@@ -1,0 +1,69 @@
+"""Verifica que una clave .pem es la del bot y que el bot solo esta instalado donde debe.
+
+Se corre desde el usuario 'agentes' despues del traspaso de la clave (README, "Preparar agentes"):
+
+    uv run --no-project --with "pyjwt[crypto]" python -I verificar-bot.py <ruta a la .pem>
+
+Firma un JWT con la clave, pregunta a GitHub "quien soy" como App, y comprueba:
+- que la App es flujo-bot-angelsit0 (App ID 5993500);
+- que tiene SOLO contents, pull_requests y workflows en escritura, y metadata en lectura;
+- que no tiene eventos de webhook;
+- que esta instalada UNA vez, en la cuenta Angelsit0, solo en los dos repos del kit.
+Pide un token de instalacion de prueba para listar los repos y lo revoca enseguida.
+No imprime la clave ni los tokens. Sale con codigo 1 si algo no coincide.
+"""
+import json
+import sys
+import time
+import urllib.request
+
+import jwt
+
+APP_ID = "5993500"
+SLUG = "flujo-bot-angelsit0"
+PERMISOS = {"contents": "write", "metadata": "read", "pull_requests": "write", "workflows": "write"}
+REPOS = ["Angelsit0/flujo-proyectos-kit", "Angelsit0/flujo-prueba"]
+API = "https://api.github.com"
+
+
+def llamar(metodo, ruta, token):
+    req = urllib.request.Request(API + ruta, method=metodo, headers={
+        "Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "flujo-verificar-bot"})
+    with urllib.request.urlopen(req) as r:
+        cuerpo = r.read()
+        return json.loads(cuerpo) if cuerpo else None
+
+
+with open(sys.argv[1], "rb") as f:
+    clave = f.read()
+ahora = int(time.time())
+jwt_app = jwt.encode({"iat": ahora - 60, "exp": ahora + 540, "iss": APP_ID}, clave, algorithm="RS256")
+
+problemas = []
+app = llamar("GET", "/app", jwt_app)
+if app["slug"] != SLUG or str(app["id"]) != APP_ID:
+    problemas.append(f"la clave es de la App {app['slug']} ({app['id']}), no de {SLUG} ({APP_ID})")
+if app["permissions"] != PERMISOS:
+    problemas.append(f"permisos inesperados: {app['permissions']}")
+if app["events"]:
+    problemas.append(f"tiene eventos de webhook: {app['events']}")
+inst = llamar("GET", "/app/installations", jwt_app)
+if len(inst) != 1 or inst[0]["account"]["login"] != "Angelsit0" or inst[0]["repository_selection"] != "selected":
+    problemas.append("instalaciones inesperadas: " + ", ".join(
+        f"{i['account']['login']} ({i['repository_selection']})" for i in inst))
+else:
+    tok = llamar("POST", f"/app/installations/{inst[0]['id']}/access_tokens", jwt_app)["token"]
+    try:
+        repos = sorted(r["full_name"] for r in llamar("GET", "/installation/repositories", tok)["repositories"])
+    finally:
+        llamar("DELETE", "/installation/token", tok)
+    if repos != sorted(REPOS):
+        problemas.append(f"repos inesperados: {repos}")
+    print(f"Repos de la instalacion: {repos} (token de prueba revocado)")
+
+print(f"App: {app['slug']} ({app['id']}) | permisos: {app['permissions']} | webhook: {app['events'] or 'ninguno'}")
+if problemas:
+    print("PROBLEMAS:\n- " + "\n- ".join(problemas))
+    sys.exit(1)
+print("OK: la clave es la del bot y el bot solo tiene lo que debe.")

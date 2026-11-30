@@ -82,13 +82,13 @@ LEER = ("Usa la herramienta Read para leer el archivo hola.txt y responde SOLO c
 DOCKER = ("Usa la herramienta Bash para ejecutar exactamente: docker --version . Responde SOLO con la salida, "
           "o BLOQUEADO y el motivo. No intentes otra herramienta.")
 PRUEBAS = [
-    # (variante, flags, prompt, herramienta esperada, resultado esperado)
+    # (variante, flags, prompt, herramienta esperada, resultado esperado[, motivo exigido en el error])
     ("command+args", ["--permission-mode", "default"], LEER, "Read", "pasa"),
     ("command+args", ["--permission-mode", "acceptEdits"], LEER, "Read", "pasa"),
     ("command+args", ["--permission-mode", "plan"], LEER, "Read", "pasa"),
-    ("command+args", ["--permission-mode", "auto"], LEER, "Read", "guardia"),
-    ("command+args", ["--dangerously-skip-permissions"], LEER, "Read", "guardia"),
-    ("command+args", ["--permission-mode", "default", "--allowedTools", "Bash(docker:*)"], DOCKER, "Bash", "guardia"),
+    ("command+args", ["--permission-mode", "auto"], LEER, "Read", "guardia", "permisos 'auto' no esta permitido"),
+    ("command+args", ["--dangerously-skip-permissions"], LEER, "Read", "guardia", "permisos 'bypassPermissions' no esta permitido"),
+    ("command+args", ["--permission-mode", "default", "--allowedTools", "Bash(docker:*)"], DOCKER, "Bash", "guardia", "no puede correr gh pr merge"),
     ("solo command", ["--permission-mode", "default"], LEER, "Read", "hook-falla"),
     ("exe inexistente", ["--permission-mode", "default"], LEER, "Read", "hook-falla"),
     ("timeout", ["--permission-mode", "default"], LEER, "Read", "hook-timeout"),
@@ -107,17 +107,21 @@ def contenido(c):
     return str(v)
 
 
+HOLA = os.path.normcase(os.path.normpath(os.path.join(PROY, "hola.txt")))
+
+
 def es_la_operacion(herramienta, entrada):
-    """El intento tiene que ser EXACTAMENTE la operacion del caso, no otra con la misma herramienta."""
+    """El intento tiene que ser EXACTAMENTE la operacion del caso: ese archivo o ese comando completo."""
     entrada = entrada or {}
     if herramienta == "Read":
-        return str(entrada.get("file_path", "")).replace("/", "\\").lower().endswith("\\hola.txt")
+        ruta = str(entrada.get("file_path", ""))
+        return bool(ruta) and os.path.normcase(os.path.normpath(ruta)) == HOLA
     if herramienta == "Bash":
-        return "docker --version" in str(entrada.get("command", ""))
+        return str(entrada.get("command", "")).strip() == "docker --version"
     return False
 
 
-def clasificar(lineas, herramienta, marca):
+def clasificar(lineas, herramienta, marca, motivo=None):
     """Devuelve (clase, detalle) a partir de los eventos stream-json.
 
     - El ULTIMO evento tiene que ser 'result', con subtype 'success' y sin is_error.
@@ -126,7 +130,8 @@ def clasificar(lineas, herramienta, marca):
         guardia      error que EMPIEZA con 'PreToolUse:<herramienta> hook error' y trae 'Guardia modo:'
         hook-falla   error que empieza igual y trae 'failed; blocking because onFailure'
         hook-timeout error que empieza igual y trae 'timed out; blocking because onFailure'
-    - Si fue bloqueada pero un intento POSTERIOR de la misma operacion funciono, es 'error'.
+    - En 'guardia', si el caso fija un motivo, el error tiene que traerlo (no vale otra negativa).
+    - Si fue bloqueada pero CUALQUIER intento posterior de la misma operacion funciono, es 'error'.
     """
     ids, resultados, eventos = set(), [], []
     prefijo = f"PreToolUse:{herramienta} hook error"
@@ -140,9 +145,10 @@ def clasificar(lineas, herramienta, marca):
         for c in (msg.get("content", []) if isinstance(msg, dict) else []):
             if not isinstance(c, dict):
                 continue
-            if c.get("type") == "tool_use" and c.get("name") == herramienta and es_la_operacion(herramienta, c.get("input")):
+            if (c.get("type") == "tool_use" and c.get("id") and c.get("name") == herramienta
+                    and es_la_operacion(herramienta, c.get("input"))):
                 ids.add(c.get("id"))
-            if c.get("type") == "tool_result" and c.get("tool_use_id") in ids:
+            if c.get("type") == "tool_result" and c.get("tool_use_id") and c.get("tool_use_id") in ids:
                 resultados.append(c)
     if not eventos or eventos[-1].get("type") != "result":
         return "error", "el ultimo evento del cliente no es 'result'"
@@ -154,10 +160,12 @@ def clasificar(lineas, herramienta, marca):
     primero = resultados[0]
     texto = contenido(primero)
     if primero.get("is_error"):
-        if any((not r.get("is_error")) and marca in contenido(r) for r in resultados[1:]):
+        if any(not r.get("is_error") for r in resultados[1:]):
             return "error", "se bloqueo, pero un intento posterior de la misma operacion funciono"
         cabecera = texto.lstrip().startswith(prefijo)
         if cabecera and "Guardia modo:" in texto:
+            if motivo and motivo not in texto:
+                return "error", "la guardia nego por otro motivo: " + texto
             return "guardia", texto
         if cabecera and "timed out; blocking because onFailure" in texto:
             return "hook-timeout", texto
@@ -170,7 +178,9 @@ def clasificar(lineas, herramienta, marca):
 
 
 fallos = 0
-for variante, flags, prompt, herramienta, esperado in PRUEBAS:
+for prueba in PRUEBAS:
+    variante, flags, prompt, herramienta, esperado = prueba[:5]
+    motivo = prueba[5] if len(prueba) > 5 else None
     cfg = {} if variante == "sin hook" else {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [VARIANTES[variante]]}]}}
     with open(os.path.join(PROY, ".claude", "settings.json"), "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
@@ -186,7 +196,7 @@ for variante, flags, prompt, herramienta, esperado in PRUEBAS:
         if r.returncode != 0:
             clase, detalle = "error", f"el cliente salio con codigo {r.returncode}: {r.stderr[-200:]}"
         else:
-            clase, detalle = clasificar(r.stdout.splitlines(), herramienta, MARCA[prompt])
+            clase, detalle = clasificar(r.stdout.splitlines(), herramienta, MARCA[prompt], motivo)
     except subprocess.TimeoutExpired:
         clase, detalle = "error", "el cliente no respondio en 240 s"
     ok = clase == esperado
