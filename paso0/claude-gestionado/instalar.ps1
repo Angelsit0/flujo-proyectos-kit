@@ -49,7 +49,8 @@ $SID_ADMINS = 'S-1-5-32-544'; $SID_USUARIOS = 'S-1-5-32-545'; $SID_SYSTEM = 'S-1
 $SID_TRUSTEDINSTALLER = 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'
 # Lista CERRADA: solo estas identidades pueden ser duenas o tener permisos de escritura.
 # S-1-3-4 = OWNER RIGHTS: una ACE para "el dueno"; como el dueno ya tiene que ser de esta lista, es de confianza.
-$CONFIABLES = @($SID_ADMINS, $SID_SYSTEM, $SID_TRUSTEDINSTALLER, 'S-1-3-4')
+$DUENOS = @($SID_ADMINS, $SID_SYSTEM, $SID_TRUSTEDINSTALLER)   # los unicos duenos admitidos
+$CONFIABLES = $DUENOS + 'S-1-3-4'   # quien puede tener permisos de escritura
 $DESTINO = 'C:\Program Files\ClaudeCode'
 $MARCA = 'C:\Program Files\ClaudeCode.instalando'
 $RUTA_GUARDIA = 'C:\Program Files\ClaudeCode\guardias\modo.exe'
@@ -62,7 +63,7 @@ function Get-Problemas([string]$ruta) {
     $item = Get-Item -LiteralPath $ruta -Force
     if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { return "$ruta es un enlace o punto de reanalisis" }
     $dueno = $item.GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value
-    if ($CONFIABLES -notcontains $dueno) { "$ruta : dueno no confiable ($dueno)" }
+    if ($DUENOS -notcontains $dueno) { "$ruta : dueno no confiable ($dueno)" }
     foreach ($r in $item.GetAccessControl('Access').GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
         if ($r.AccessControlType -ne 'Allow') { continue }
         if ($r.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }

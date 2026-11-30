@@ -23,6 +23,38 @@ foreach ($c in $casos) {
     if (($nombres -contains 'entrada') -eq ($nombres -contains 'texto')) { Write-Host "El caso '$($c.caso)' tiene que tener 'entrada' o 'texto' (uno solo)."; exit 1 }
 }
 if (@($casos | ForEach-Object { $_.caso } | Sort-Object -Unique).Count -ne $casos.Count) { Write-Host 'Hay casos con el mismo nombre.'; exit 1 }
+# Los 27 casos obligatorios, por nombre: no basta con tener 27, tienen que ser estos.
+$OBLIGATORIOS = @(
+    'default + Read',
+    'acceptEdits + Edit',
+    'plan + Bash ls',
+    'auto + Read',
+    'bypassPermissions + Read',
+    'dontAsk + Read',
+    'DEFAULT en mayusculas',
+    'modo vacio',
+    'sin permission_mode',
+    'sin tool_name',
+    'JSON roto',
+    'entrada vacia',
+    'Bash gh pr merge',
+    'Bash cd && gh pr review',
+    'PowerShell gh auth login',
+    'Bash gh.exe pr merge',
+    'Bash docker ps',
+    'PowerShell & docker.exe run',
+    'PowerShell ruta completa docker.exe',
+    'Bash /usr/bin/docker',
+    'Bash ruta Windows de gh',
+    'Bash wsl -d Ubuntu',
+    'Bash (podman ps)',
+    'Bash sin command',
+    'Bash gh pr view (permitido)',
+    'Bash cat Dockerfile (permitido)',
+    'Bash flujo probar (permitido)'
+)
+$faltan = @($OBLIGATORIOS | Where-Object { @($casos | ForEach-Object { $_.caso }) -notcontains $_ })
+if ($faltan.Count -gt 0) { Write-Host ('Faltan casos obligatorios: ' + ($faltan -join '; ')); exit 1 }
 if (@($casos | Where-Object { [int]$_.esperado -eq 2 }).Count -lt 20) { Write-Host 'Faltan casos que deben bloquear.'; exit 1 }
 $fallos = 0
 foreach ($c in $casos) {

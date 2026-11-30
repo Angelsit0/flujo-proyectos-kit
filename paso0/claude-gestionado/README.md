@@ -109,13 +109,14 @@ if (-not ([Security.Principal.WindowsPrincipal]$yo).IsInRole([Security.Principal
 if (-not [Environment]::Is64BitProcess) { throw 'Usa Windows PowerShell de 64 bits.' }
 if ($c -notmatch '^[0-9a-f]{40}$') { throw 'Pega el SHA COMPLETO (40 caracteres, en minusculas).' }
 # Lista cerrada: solo Administradores, SYSTEM y TrustedInstaller pueden ser duenos o escribir.
-$ok = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-4')   # S-1-3-4 = OWNER RIGHTS: el dueno, que ya se comprueba que sea de confianza
+$duenos = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')   # los unicos duenos admitidos
+$ok = $duenos + 'S-1-3-4'   # quien puede tener permisos de escritura: los mismos mas OWNER RIGHTS (= el dueno, ya comprobado)
 $w = 0x2 -bor 0x4 -bor 0x10 -bor 0x40 -bor 0x100 -bor 0x10000 -bor 0x40000 -bor 0x80000 -bor 0x40000000 -bor 0x10000000
 function Flujo-Item([string]$r) {
   $i = Get-Item -LiteralPath $r -Force
   if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { return "$r es un enlace" }
   $o = $i.GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value
-  if ($ok -notcontains $o) { "$r : dueno $o" }
+  if ($duenos -notcontains $o) { "$r : dueno $o" }
   foreach ($a in $i.GetAccessControl('Access').GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
     if ($a.AccessControlType -eq 'Allow' -and -not ($a.PropagationFlags -band 2) -and $ok -notcontains $a.IdentityReference.Value -and ([int]$a.FileSystemRights -band $w)) { "$r : $($a.IdentityReference.Value) escribe" }
   }
@@ -214,7 +215,8 @@ $env:PSModulePath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
 $d = 'C:\Program Files\ClaudeCode'; $marca = 'C:\Program Files\ClaudeCode.instalando'
 $ic = "$env:SystemRoot\System32\icacls.exe"
 $archivos = 'guardias\modo.exe', 'guardias\exentos.txt', 'guardias\instalacion.json', 'managed-settings.json'
-$ok = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-4')   # S-1-3-4 = OWNER RIGHTS: el dueno, que ya se comprueba que sea de confianza
+$duenos = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')   # los unicos duenos admitidos
+$ok = $duenos + 'S-1-3-4'   # quien puede tener permisos de escritura: los mismos mas OWNER RIGHTS (= el dueno, ya comprobado)
 $w = 0x2 -bor 0x4 -bor 0x10 -bor 0x40 -bor 0x100 -bor 0x10000 -bor 0x40000 -bor 0x80000 -bor 0x40000000 -bor 0x10000000
 function Flujo-SinEnlaces([string]$raiz) {
   foreach ($i in @(Get-Item -LiteralPath $raiz -Force) + @(Get-ChildItem -LiteralPath $raiz -Recurse -Force)) { if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "$($i.FullName) es un enlace: revisa a mano." } }
@@ -229,7 +231,7 @@ function Flujo-Valida([string]$raiz) {
   $l = @(Get-Content -LiteralPath (Join-Path $raiz 'guardias\exentos.txt') | Where-Object { $_.Trim() }); if ($l.Count -ne 1 -or $l[0].Trim() -ne $m.exento) { return "exentos.txt de $raiz no es el del manifiesto" }
   foreach ($i in @(Get-Item -LiteralPath $raiz -Force) + @(Get-ChildItem -LiteralPath $raiz -Recurse -Force)) {
     if ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) { return "$($i.FullName) es un enlace" }
-    if ($ok -notcontains $i.GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value) { return "$($i.FullName) tiene un dueno no confiable" }
+    if ($duenos -notcontains $i.GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value) { return "$($i.FullName) tiene un dueno no confiable" }
     foreach ($a in $i.GetAccessControl('Access').GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) { if ($a.AccessControlType -eq 'Allow' -and -not ($a.PropagationFlags -band 2) -and $ok -notcontains $a.IdentityReference.Value -and ([int]$a.FileSystemRights -band $w)) { return "$($i.FullName): $($a.IdentityReference.Value) puede escribir" } }
   }
   return ''
@@ -245,7 +247,16 @@ try {
   $r = $linea[0].Substring(9).Trim()
   if (Test-Path -LiteralPath $d) { Flujo-SinEnlaces $d }
   if ($r -ceq '(primera instalacion, sin respaldo)') {
-    # Caso 2: no habia nada antes. Se retira todo lo instalado.
+    # Caso 2: no habia nada antes. Se retira todo lo instalado, pero solo si la marca es de una
+    # instalacion real (commit= valido) y, si el destino tiene manifiesto, es de ese mismo commit.
+    $lc = @(Get-Content -LiteralPath $marca | Where-Object { $_ -like 'commit=*' })
+    if ($lc.Count -ne 1 -or $lc[0].Substring(7).Trim() -notmatch '^[0-9a-f]{40}$') { throw 'La marca no tiene UNA linea commit= valida: revisa a mano.' }
+    $commitMarca = $lc[0].Substring(7).Trim()
+    $man = Join-Path $d 'guardias\instalacion.json'
+    if (Test-Path -LiteralPath $man) {
+      $cm = (Get-Content -LiteralPath $man -Raw | ConvertFrom-Json).commit
+      if ($cm -ne $commitMarca) { throw "Lo instalado es del commit $cm y la marca habla de $($commitMarca): revisa a mano." }
+    }
     if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }
     if (Test-Path -LiteralPath $d) { throw "No se pudo retirar $d (algun archivo bloqueado). Cierra Claude en todas las sesiones y repite." }
   } elseif ($r -match '^C:\\Program Files\\ClaudeCode\.respaldo-\d{8}-\d{6}-[0-9a-f]{8}$' -and (Test-Path -LiteralPath $r -PathType Container)) {
@@ -353,11 +364,20 @@ El verificador siempre se descarga **de GitHub, en el commit aprobado** (el SHA 
    foreach ($r in (Join-Path $env:USERPROFILE '.flujo'), $dest) { if (-not (Test-Path -LiteralPath $r)) { New-Item -ItemType Directory -Path $r | Out-Null } }
    foreach ($r in (Join-Path $env:USERPROFILE '.flujo'), $dest) { $p = Flujo-Abierto $r; if ($p) { throw "Antes de escribir la clave: $p" } }
    $k = Join-Path $dest 'flujo-bot.pem'
-   if (Test-Path -LiteralPath $k) { throw "Ya existe $($k), revisalo a mano." }
+   $creado = $false
    try {
-     Copy-Item -LiteralPath $f -Destination $k
+     # 1) Crear el archivo VACIO en exclusiva: falla si ya existe (nunca se reutiliza uno ajeno).
+     $fs = [IO.File]::Open($k, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None); $fs.Dispose()
+     $creado = $true
+     # 2) Revisar dueno y permisos ANTES de escribir el primer byte de la clave.
+     $p = Flujo-Abierto $k; if ($p) { throw "Antes de escribir la clave: $p" }
+     # 3) Escribir la clave sobre ese mismo archivo y comprobar la huella.
+     $bytes = [IO.File]::ReadAllBytes($f)
+     $fs = [IO.File]::Open($k, [IO.FileMode]::Open, [IO.FileAccess]::Write, [IO.FileShare]::None)
+     try { $fs.SetLength(0); $fs.Write($bytes, 0, $bytes.Length) } finally { $fs.Dispose() }
      if ((Get-FileHash -LiteralPath $k).Hash -ne $huella.Trim().ToUpper()) { throw 'La copia no coincide con la huella.' }
      $p = Flujo-Abierto $k; if ($p) { throw $p }
+     # 4) Verificador del commit aprobado, descargado de GitHub.
      $v = Join-Path $env:TEMP ('verificar-bot-' + [guid]::NewGuid().ToString('N') + '.py')
      Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/Angelsit0/flujo-proyectos-kit/$c/paso0/claude-gestionado/pruebas/verificar-bot.py" -OutFile $v
      uv run --no-project --with "pyjwt[crypto]" python -I $v $k
@@ -365,8 +385,9 @@ El verificador siempre se descarga **de GitHub, en el commit aprobado** (el SHA 
      Remove-Item -LiteralPath $v -Force
      if ($codigo -ne 0) { throw 'El verificador no termino en OK.' }
    } catch {
-     if (Test-Path -LiteralPath $k) { Remove-Item -LiteralPath $k -Force }
-     throw "Traspaso fallido; se borro la copia de agentes y el original sigue intacto. Motivo: $($_.Exception.Message)"
+     # Solo se borra el archivo que creo ESTA ejecucion.
+     if ($creado -and (Test-Path -LiteralPath $k)) { Remove-Item -LiteralPath $k -Force }
+     throw "Traspaso fallido; $(if ($creado) { 'se borro la copia de agentes' } else { 'no se toco nada en agentes' }) y el original sigue intacto. Motivo: $($_.Exception.Message)"
    }
    "OK: clave en $k, con la huella correcta, solo para ti, SYSTEM y Administradores, y verificada contra GitHub."
    }

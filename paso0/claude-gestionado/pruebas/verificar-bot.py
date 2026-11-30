@@ -57,10 +57,15 @@ if app["events"]:
 # webhook (asi quedo esta App, creada con "Active" desmarcado; observado el 2026-11-30). Un 200 con
 # URL vacia tambien es aceptable. Cualquier otra respuesta es un problema.
 try:
-    config = llamar("GET", "/app/hook/config", jwt_app) or {}
-    estado_hook = "configurado SIN URL (200)" if not config.get("url") else f"configurado CON URL {config.get('url')}"
-    if config.get("url"):
-        problemas.append(f"el webhook tiene URL configurada: {config.get('url')}")
+    config = llamar("GET", "/app/hook/config", jwt_app)
+    if not isinstance(config, dict) or "url" not in config:
+        estado_hook = "indeterminado (respuesta 200 sin el campo url)"
+        problemas.append("no se pudo determinar el webhook: la respuesta no trae el campo url")
+    elif config["url"]:
+        estado_hook = f"configurado CON URL {config['url']}"
+        problemas.append(f"el webhook tiene URL configurada: {config['url']}")
+    else:
+        estado_hook = "configurado con URL vacia (200)"
 except urllib.error.HTTPError as e:
     if e.code == 404:
         estado_hook = "sin configuracion de webhook (GitHub responde 404)"
