@@ -517,7 +517,8 @@ Se valida en el paso 0 con un PR de ensayo **en cada uno de los dos repos**.
 | **A: revisión** (lista de bypass **vacía**: nadie se lo salta, tampoco tú) | PR obligatorio | Sí, con **1 aprobación** |
 | | Revisión de CODEOWNERS | Sí, con `* @<tu-usuario>`: **todo** el repo tiene dueño |
 | | Anular aprobaciones con commits nuevos | Sí. Ojo: GitHub anula cuando cambia el **diff**; un commit que deja el diff igual (por ejemplo, un rebase) puede conservar la aprobación |
-| | Aprobación del último push revisable | Sí |
+| | Aprobación del último push revisable | Sí. Consecuencia: **el dueño nunca hace push a una rama de PR**. Con un solo CODEOWNER, si el último push es suyo, su aprobación no cuenta y el PR se traba. Los pushes los hace el bot |
+| | Aprobación extra para cambios sin atribuir | GitHub agrega `require_extra_approval_for_unattributed_changes: true` al crear la regla de PR. Queda activa; su efecto exacto se documenta en el piloto |
 | | Checks obligatorios | Sí, con **GitHub Actions como fuente** |
 | | Force-push y borrado de la rama | Prohibidos |
 | **B: quién fusiona** | Restringir actualizaciones de `main` | Sí. Bypass **solo para ti**, en modo "solo pull requests". Así el bot, aunque tenga `contents: write`, **no puede fusionar** ni después de tu aprobación, y tú sigues sujeto al ruleset A |

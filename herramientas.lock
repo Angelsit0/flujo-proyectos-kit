@@ -9,7 +9,7 @@ commit = "c8133f463a586879e3af6dfd2864beb8995a8764"
 instalacion = "uv tool install \"specify-cli @ git+https://github.com/github/spec-kit.git@c8133f463a586879e3af6dfd2864beb8995a8764\""
 revisado = "2026-11-30"
 revisor = "Claude Opus 5.5 (coordinador)"
-notas = "Probado en esta PC el 2026-11-27 con presets y extensiones. Existe v1.4.5; no se adopta sin revisarla."
+notas = "Probado en esta PC el 2026-11-27 con presets y extensiones. Existe v1.4.5; no se adopta sin revisarla. OJO: el commit fija el fuente, pero uv resuelve las dependencias sin fijar; fijarlas con un lock antes del piloto."
 
 [gitleaks]
 fuente = "https://github.com/gitleaks/gitleaks"
@@ -19,7 +19,7 @@ sha256 = "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"
 instalacion = "winget install --id Gitleaks.Gitleaks --exact --version 8.30.1"
 revisado = "2026-11-30"
 revisor = "Claude Opus 5.5 (coordinador)"
-notas = "SHA256 del manifiesto de winget cotejado con gitleaks_8.30.1_checksums.txt de la release oficial."
+notas = "El SHA256 es del ZIP de la release (cotejado con gitleaks_8.30.1_checksums.txt), no del ejecutable extraido."
 
 [osv-scanner]
 fuente = "https://github.com/google/osv-scanner"
@@ -30,3 +30,6 @@ instalacion = "winget install --id Google.OSVScanner --exact --version 2.7.1"
 revisado = "2026-11-30"
 revisor = "Claude Opus 5.5 (coordinador)"
 notas = "SHA256 del ejecutable instalado cotejado con el SHA256SUMS de la release oficial. v2 porque la v1 no lee uv.lock."
+
+# Pendiente de revisar y fijar antes del piloto:
+# [grill-me] (skill de la Fase 1; PILOTO.md §1, punto 5)

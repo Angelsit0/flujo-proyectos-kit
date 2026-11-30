@@ -31,7 +31,7 @@ Para empezar el piloto bastan **D1, D2, D6, D12 y D13**. Ya quedan fijados por d
 - [x] Modelos de la cuenta de Codex vistos (`~/.codex/models_cache.json`): `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`.
 - [x] **Quitar el modo YOLO** de los permisos de agentes en la configuración de Orca (2026-11-30): opción por defecto **Ask**, sin excepciones ni argumentos por agente.
 - [ ] **Sacar tu credencial de GitHub** de la máquina de los agentes: `gh auth logout`, borrar la de github.com del Git Credential Manager, **cerrar sesión de GitHub en todos los navegadores** de ese usuario (incluido el navegador integrado de Orca) y en otras apps (VS Code, GitHub Desktop), y que no quede ninguna variable `GH_TOKEN`/`GITHUB_TOKEN` tuya. Apruebas y fusionas **desde el celular** (GitHub Mobile). Si no puedes asegurar todo eso, pon Orca y los agentes en un usuario de Windows nuevo.
-- [ ] Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas en los dos repos (D12), **después** de subir CODEOWNERS y el CI mínimo, y **antes** de crear los rulesets (orden en [PILOTO.md](PILOTO.md) §1).
+- [x] Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas en los dos repos (D12), **después** de subir CODEOWNERS y el CI mínimo, y **antes** de crear los rulesets (orden en [PILOTO.md](PILOTO.md) §1).
 - [x] Instalar **GitHub Mobile** en el celular para aprobar y fusionar. Tu cuenta tiene doble autenticación.
 - [ ] (Después del piloto) Registrar la segunda cuenta de Claude en Orca: `orca account add --agent claude --label <nombre>` (ventana privada del navegador).
 - [ ] (Opcional) Activar el inicio de sesión con código de dispositivo en ChatGPT (Configuración → Seguridad) para registrar Codex como cuenta gestionada de Orca.
@@ -57,6 +57,19 @@ La ronda 4 dio el diseño por **listo con cambios menores** (aplicados). Estos p
 7. **Otras sesiones tuyas:** el revisor Codex arranca con un `CODEX_HOME` propio, sin MCP de usuario ni `AGENTS.md` global; los workers de Claude, sin los conectores de la cuenta (Drive, Gmail, etc.).
 8. **Detalles:** ~~comprobar que GitHub Mobile fusiona con el bypass del ruleset B~~ comprobado el 2026-11-30: **no** fusiona; se aprueba en la app y se fusiona en el navegador del celular en versión de escritorio. Falta la lista de archivos esperados en el PR de spec (todo dentro de `specs/NNN-…/`).
 9. **Que tus PR se vean:** el bot asigna cada PR que abre al dueño del repo. Así aparece en el filtro *Assigned to you* de GitHub y de GitHub Mobile mientras esté abierto. Por defecto, la lista de PR solo muestra los que creaste tú, y los del bot salen de *Review requests* apenas los apruebas.
+
+### 3.2 De la revisión de Codex del paso 0 (2026-11-30)
+
+[Informe completo](revision/2026-11-30-informe-codex-paso0.md). Lo que la spec y el piloto tienen que resolver:
+
+1. **El lanzador comprueba la identidad:** `flujo` se niega a despachar un agente si el SID del proceso no es el del usuario `agentes`. Así ningún agente del kit trabaja en el usuario del dueño.
+2. **Ejecutor e identidad de Docker:** `agentes` no está en `docker-users`. Hay que decidir quién usa el motor y cómo se limita a `flujo probar` y `flujo verificar`, y probar que desde el contexto de los agentes no se llega al motor directamente.
+3. **Las seis pruebas de merge con evidencia:** por prueba, el SHA, quién hizo el push, la revisión vigente, el check y el motivo exacto de GitHub. Incluye check fallido o ausente, cambios solicitados, diff modificado y reaprobación.
+4. **Publicadora:** verificar permisos e instalación, una release real desde el workflow, una etiqueta preexistente sin release y un borrador. Si hay dudas sobre las copias de su clave, rotarla.
+5. **El check `flujo` es provisional:** solo imprime un mensaje. No valida nada hasta que exista `flujo verificar`.
+6. **Herramientas:** `uv tool install` de Spec Kit fija el commit pero no las dependencias (fijarlas con un lock). grill-me falta en `herramientas.lock`. El SHA256 de Gitleaks es el del ZIP y el de OSV el del ejecutable.
+7. **Regla `require_extra_approval_for_unattributed_changes`** del ruleset A: GitHub la agrega sola. Documentar cuándo se activa.
+8. **El dueño nunca hace push a una rama de PR:** con un solo CODEOWNER, su propio push invalida su aprobación (`require_last_push_approval`).
 
 ## 4. Cómo sabremos que el piloto está listo
 

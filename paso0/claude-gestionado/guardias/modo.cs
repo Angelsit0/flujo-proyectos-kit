@@ -10,6 +10,12 @@
 // Si algo falla (no se puede leer la entrada o la identidad), niega. Sin lista de exentos
 // legible, nadie está exento.
 // Código de salida 2 = Claude Code bloquea la herramienta y muestra el mensaje.
+//
+// ALCANCE (importante): la regla 1 (modos) es la barrera de esta guardia. La regla 2 es un
+// filtro AUXILIAR sobre el texto del comando: no ve lo que hace un script, un alias, una
+// variable ni otro intérprete. La barrera real contra aprobar o fusionar es que el usuario
+// de los agentes NO tiene ninguna credencial de GitHub que pueda hacerlo (solo la del bot,
+// que los rulesets ya bloquean).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -21,7 +27,9 @@ static class Modo
 {
     static readonly string[] Permitidos = { "default", "acceptEdits", "plan" };
     static readonly Regex Prohibidos = new Regex(
-        @"(^|[\s;&|(`'""])(gh(\.exe)?\s+(pr\s+(merge|review)|auth)|(docker|podman|wsl)(\.exe)?)(\s|$|[;&|)`'""])",
+        // Antes del nombre: inicio, espacio, separadores de shell, comillas o el final de una
+        // ruta (\ o /), para cubrir también C:\...\docker.exe y /usr/bin/docker.
+        @"(^|[\s;&|(`'""\\/=])(gh(\.exe)?[`'""]?\s+(pr\s+(merge|review)|auth)|(docker|podman|wsl)(\.exe)?)(\s|$|[;&|)`'""])",
         RegexOptions.IgnoreCase);
 
     static int Negar(string motivo)
@@ -57,6 +65,7 @@ static class Modo
 
         object t, i, c;
         string herramienta = e.TryGetValue("tool_name", out t) ? t as string : null;
+        if (string.IsNullOrEmpty(herramienta)) return Negar("no se pudo leer el nombre de la herramienta.");
         if (herramienta == "Bash" || herramienta == "PowerShell")
         {
             var entrada = e.TryGetValue("tool_input", out i) ? i as Dictionary<string, object> : null;
