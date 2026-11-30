@@ -90,7 +90,7 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 | 2c | Proteger la PC: tope de memoria de WSL/Docker en `~/.wslconfig` (3 GB, la PC tiene 7,2 GB) y quitar `skipDangerousModePermissionPrompt` de los ajustes de Claude | ✅ 2026-11-30 |
 | 3 | GitHub Mobile en el celular, con doble autenticación en la cuenta | ✅ |
 | 4 | Repos públicos (D6) | ✅ El del kit. El de prueba (`flujo-prueba`) se crea en el punto 5 |
-| 5 | Subir CODEOWNERS y un CI mínimo con el check `flujo` a cada repo, y dejar que corra una vez | ⏳ Borradores listos en `.github/` |
+| 5 | Subir CODEOWNERS y un CI mínimo con el check `flujo` a cada repo, y dejar que corra una vez | ✅ 2026-11-30. En los dos repos el check `flujo` corrió en verde (app `github-actions`) y CODEOWNERS no tiene errores. El repo de prueba es https://github.com/Angelsit0/flujo-prueba |
 | 6 | Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas solo en los dos repos | ⏳ Con guía |
 | 7 | Crear los rulesets A, B y C y probarlos con un PR de ensayo | ⏳ Con guía |
 | 8 | Configuración gestionada de Claude (`C:\Program Files\ClaudeCode\managed-settings.json`) | ⏳ Con guía; pide permisos de administrador |
