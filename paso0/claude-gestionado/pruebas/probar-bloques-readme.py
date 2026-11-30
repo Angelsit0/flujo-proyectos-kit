@@ -60,7 +60,7 @@ b = sub(b, "$inst = Get-LocalUser -Name 'instalador' -ErrorAction SilentlyContin
 b = re.sub(r"(?m)^if \(-not \(\[Security\.Principal\.WindowsPrincipal\]\$yo\)\.IsInRole.*$", "# PRUEBA: sin comprobar administrador", b)
 b = sub(b, "$ok = @(", "$ok = @([Security.Principal.WindowsIdentity]::GetCurrent().User.Value, ")
 b = re.sub(r"(?m)^function Flujo-Proteger\(.*$", "function Flujo-Proteger([string]$r, [switch]$Todo) { }  # PRUEBA: sin icacls", b)
-b = b.replace("$env:ProgramFiles\Git", "@@GIT@@").replace("$env:ProgramFiles", "$PF").replace("@@GIT@@", "$env:ProgramFiles\Git")
+b = b.replace(r"$env:ProgramFiles\Git", "@@GIT@@").replace("$env:ProgramFiles", "$PF").replace("@@GIT@@", r"$env:ProgramFiles\Git")
 b = sub(b, "& {", "& {\n$PF = '" + pf + "'", 1)
 cod, out = correr("instalacion", b)
 llego = "Copia verificada y protegida en " + SHA_MAIN in out
