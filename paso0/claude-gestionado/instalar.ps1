@@ -48,7 +48,8 @@ $SIN_RESPALDO = [System.Management.Automation.Language.NullString]::Value   # $n
 $SID_ADMINS = 'S-1-5-32-544'; $SID_USUARIOS = 'S-1-5-32-545'; $SID_SYSTEM = 'S-1-5-18'
 $SID_TRUSTEDINSTALLER = 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'
 # Lista CERRADA: solo estas identidades pueden ser duenas o tener permisos de escritura.
-$CONFIABLES = @($SID_ADMINS, $SID_SYSTEM, $SID_TRUSTEDINSTALLER)
+# S-1-3-4 = OWNER RIGHTS: una ACE para "el dueno"; como el dueno ya tiene que ser de esta lista, es de confianza.
+$CONFIABLES = @($SID_ADMINS, $SID_SYSTEM, $SID_TRUSTEDINSTALLER, 'S-1-3-4')
 $DESTINO = 'C:\Program Files\ClaudeCode'
 $MARCA = 'C:\Program Files\ClaudeCode.instalando'
 $RUTA_GUARDIA = 'C:\Program Files\ClaudeCode\guardias\modo.exe'

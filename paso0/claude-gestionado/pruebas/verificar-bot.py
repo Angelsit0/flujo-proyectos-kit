@@ -53,12 +53,20 @@ if app["permissions"] != PERMISOS:
     problemas.append(f"permisos de la App inesperados: {app['permissions']}")
 if app["events"]:
     problemas.append(f"la App esta suscrita a eventos: {app['events']}")
+# Webhook: GitHub responde 404 en GET /app/hook/config cuando la App no tiene configuracion de
+# webhook (asi quedo esta App, creada con "Active" desmarcado; observado el 2026-11-30). Un 200 con
+# URL vacia tambien es aceptable. Cualquier otra respuesta es un problema.
 try:
-    url_hook = (llamar("GET", "/app/hook/config", jwt_app) or {}).get("url") or ""
+    config = llamar("GET", "/app/hook/config", jwt_app) or {}
+    estado_hook = "configurado SIN URL (200)" if not config.get("url") else f"configurado CON URL {config.get('url')}"
+    if config.get("url"):
+        problemas.append(f"el webhook tiene URL configurada: {config.get('url')}")
 except urllib.error.HTTPError as e:
-    url_hook = "" if e.code == 404 else f"(no se pudo leer: HTTP {e.code})"
-if url_hook:
-    problemas.append(f"el webhook tiene URL configurada: {url_hook}")
+    if e.code == 404:
+        estado_hook = "sin configuracion de webhook (GitHub responde 404)"
+    else:
+        estado_hook = f"indeterminado (HTTP {e.code})"
+        problemas.append(f"no se pudo determinar el webhook: HTTP {e.code}")
 inst = llamar("GET", "/app/installations", jwt_app)
 if len(inst) != 1 or inst[0]["account"]["login"] != "Angelsit0" or inst[0]["repository_selection"] != "selected":
     problemas.append("instalaciones inesperadas: " + ", ".join(
@@ -79,7 +87,7 @@ else:
     print(f"Repos de la instalacion: {repos} (token de prueba revocado)")
 
 print(f"App: {app['slug']} ({app['id']}) | permisos: {app['permissions']} | "
-      f"eventos suscritos: {app['events'] or 'ninguno'} | URL de webhook: {url_hook or 'ninguna'}")
+      f"eventos suscritos: {app['events'] or 'ninguno'} | webhook: {estado_hook}")
 if problemas:
     print("PROBLEMAS:\n- " + "\n- ".join(problemas))
     sys.exit(1)

@@ -133,7 +133,7 @@ def clasificar(lineas, herramienta, marca, motivo=None):
     - En 'guardia', si el caso fija un motivo, el error tiene que traerlo (no vale otra negativa).
     - Si fue bloqueada pero CUALQUIER intento posterior de la misma operacion funciono, es 'error'.
     """
-    ids, resultados, eventos = set(), [], []
+    ids, intentos, resultados, eventos = set(), [], [], []
     prefijo = f"PreToolUse:{herramienta} hook error"
     for l in lineas:
         try:
@@ -145,8 +145,9 @@ def clasificar(lineas, herramienta, marca, motivo=None):
         for c in (msg.get("content", []) if isinstance(msg, dict) else []):
             if not isinstance(c, dict):
                 continue
-            if (c.get("type") == "tool_use" and c.get("id") and c.get("name") == herramienta
+            if (c.get("type") == "tool_use" and c.get("name") == herramienta
                     and es_la_operacion(herramienta, c.get("input"))):
+                intentos.append(c.get("id"))
                 ids.add(c.get("id"))
             if c.get("type") == "tool_result" and c.get("tool_use_id") and c.get("tool_use_id") in ids:
                 resultados.append(c)
@@ -155,6 +156,8 @@ def clasificar(lineas, herramienta, marca, motivo=None):
     final = eventos[-1]
     if final.get("subtype") != "success" or final.get("is_error"):
         return "error", f"el cliente termino con subtype={final.get('subtype')} is_error={final.get('is_error')}"
+    if any(not i for i in intentos) or len(set(intentos)) != len(intentos):
+        return "error", "hay intentos de la operacion sin ID o con el ID repetido"
     if not resultados:
         return "error", "no hubo intento de la operacion esperada con " + herramienta
     con_resultado = {r.get("tool_use_id") for r in resultados}

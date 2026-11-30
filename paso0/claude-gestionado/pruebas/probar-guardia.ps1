@@ -14,7 +14,15 @@ $casos = @($leidos)
 # La serie tiene que estar completa: una lista vacia o recortada no puede "pasar".
 $MINIMO = 27
 if ($casos.Count -lt $MINIMO) { Write-Host "casos.json tiene $($casos.Count) casos; se esperan al menos $MINIMO."; exit 1 }
-foreach ($c in $casos) { if (-not $c.caso -or @(0, 2) -notcontains [int]$c.esperado) { Write-Host "Caso mal formado: $($c | ConvertTo-Json -Compress)"; exit 1 } }
+foreach ($c in $casos) {
+    $nombres = @($c.PSObject.Properties.Name)
+    # 'esperado' tiene que existir y ser un entero 0 o 2 ([int]$null valdria 0 y pasaria).
+    if (-not $c.caso -or $nombres -notcontains 'esperado' -or -not ($c.esperado -is [int] -or $c.esperado -is [long]) -or @(0, 2) -notcontains [int]$c.esperado) {
+        Write-Host "Caso mal formado: $($c | ConvertTo-Json -Compress)"; exit 1
+    }
+    if (($nombres -contains 'entrada') -eq ($nombres -contains 'texto')) { Write-Host "El caso '$($c.caso)' tiene que tener 'entrada' o 'texto' (uno solo)."; exit 1 }
+}
+if (@($casos | ForEach-Object { $_.caso } | Sort-Object -Unique).Count -ne $casos.Count) { Write-Host 'Hay casos con el mismo nombre.'; exit 1 }
 if (@($casos | Where-Object { [int]$_.esperado -eq 2 }).Count -lt 20) { Write-Host 'Faltan casos que deben bloquear.'; exit 1 }
 $fallos = 0
 foreach ($c in $casos) {
