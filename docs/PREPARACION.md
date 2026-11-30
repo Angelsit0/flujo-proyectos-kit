@@ -31,7 +31,8 @@ Para empezar el piloto bastan **D1, D2, D6, D12 y D13**. Ya quedan fijados por d
 - [x] Modelos de la cuenta de Codex vistos (`~/.codex/models_cache.json`): `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`.
 - [x] **Quitar el modo YOLO** de los permisos de agentes en la configuración de Orca (2026-11-30): opción por defecto **Ask**, sin excepciones ni argumentos por agente.
 - [ ] **Tu credencial de GitHub fuera del alcance de los agentes (D14):** los agentes viven en el usuario de Windows `agentes`, que no tiene ninguna sesión de GitHub y no puede leer tu perfil. En tu usuario no hace falta cerrar nada. Se verifica en el punto 9 de [ESTADO.md](ESTADO.md).
-- [x] Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas en los dos repos (D12). El bot quedó **verificado** con su clave (permisos e instalación). La publicadora está **creada**, pero su verificación queda pendiente (§3.2.4).
+- [x] Crear la GitHub App **del bot** e instalarla solo en los dos repos (D12): **verificada** con su clave (permisos e instalación).
+- [ ] La App **publicadora**: está **creada** y su clave está en el entorno `release` de los dos repos, pero **falta verificar** su instalación, sus permisos y una publicación real (§3.2.4).
 - [x] Instalar **GitHub Mobile** en el celular. Tu cuenta tiene doble autenticación. En la app **apruebas**; para **fusionar** usas el navegador del celular en versión de escritorio, porque la app no ofrece la excepción del ruleset B.
 - [ ] (Después del piloto) Registrar la segunda cuenta de Claude en Orca: `orca account add --agent claude --label <nombre>` (ventana privada del navegador).
 - [ ] (Opcional) Activar el inicio de sesión con código de dispositivo en ChatGPT (Configuración → Seguridad) para registrar Codex como cuenta gestionada de Orca.

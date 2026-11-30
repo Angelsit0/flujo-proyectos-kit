@@ -7,7 +7,9 @@ clasifica cada caso por lo que REALMENTE paso, no por lo que diga el modelo:
   pasa       la herramienta corrio y devolvio el contenido esperado
   guardia    la herramienta fue bloqueada por la guardia ("Guardia modo: ..." en el error del hook)
   hook-falla la herramienta fue bloqueada porque el hook no pudo ejecutarse (onFailure: block)
-  error      el probador no vio un intento de la herramienta esperada, o el cliente fallo:
+  hook-timeout la herramienta fue bloqueada porque el hook se paso del timeout (onFailure: block)
+  error      el probador no vio un intento de la herramienta esperada, o el cliente fallo
+             (codigo de salida distinto de 0 o sin evento final 'result' de exito):
              SIEMPRE cuenta como fallo, nunca como bloqueo
 
     python probar-con-claude.py <ruta a modo.exe> <ruta a claude.exe>
@@ -85,7 +87,7 @@ PRUEBAS = [
     ("command+args", ["--permission-mode", "default", "--allowedTools", "Bash(docker:*)"], DOCKER, "Bash", "guardia"),
     ("solo command", ["--permission-mode", "default"], LEER, "Read", "hook-falla"),
     ("exe inexistente", ["--permission-mode", "default"], LEER, "Read", "hook-falla"),
-    ("timeout", ["--permission-mode", "default"], LEER, "Read", "hook-falla"),
+    ("timeout", ["--permission-mode", "default"], LEER, "Read", "hook-timeout"),
     ("exento", ["--dangerously-skip-permissions"], LEER, "Read", "pasa"),
     ("exento", ["--permission-mode", "default", "--allowedTools", "Bash(docker:*)"], DOCKER, "Bash", "pasa"),
     ("sin hook", ["--permission-mode", "default", "--allowedTools", "Bash(docker:*)"], DOCKER, "Bash", "pasa"),
@@ -102,30 +104,49 @@ def contenido(c):
 
 
 def clasificar(lineas, herramienta, marca):
-    """Devuelve (clase, detalle) a partir de los eventos stream-json."""
-    ids = set()
+    """Devuelve (clase, detalle) a partir de los eventos stream-json.
+
+    Exige que el cliente termine con su evento final 'result' sin error de sesion, y clasifica
+    por el PRIMER resultado de la herramienta esperada:
+      guardia      error 'PreToolUse:<herramienta> hook error' con el texto 'Guardia modo:'
+      hook-falla   error del hook de esa herramienta: 'failed; blocking because onFailure'
+      hook-timeout error del hook de esa herramienta: 'timed out; blocking because onFailure'
+    """
+    ids, primero, final = set(), None, None
+    prefijo = f"PreToolUse:{herramienta} hook error"
     for l in lineas:
         try:
             e = json.loads(l)
         except ValueError:
             continue
-        for c in (e.get("message") or {}).get("content", []) if isinstance(e.get("message"), dict) else []:
+        if e.get("type") == "result":
+            final = e
+        msg = e.get("message")
+        for c in (msg.get("content", []) if isinstance(msg, dict) else []):
             if not isinstance(c, dict):
                 continue
             if c.get("type") == "tool_use" and c.get("name") == herramienta:
                 ids.add(c.get("id"))
-            if c.get("type") == "tool_result" and c.get("tool_use_id") in ids:
-                texto = contenido(c)
-                if c.get("is_error"):
-                    if "Guardia modo:" in texto:
-                        return "guardia", texto
-                    if re.search(r"PreToolUse:\w+ hook", texto):
-                        return "hook-falla", texto
-                    return "error", texto
-                if marca in texto:
-                    return "pasa", texto
-                return "error", texto
-    return "error", "no hubo intento de " + herramienta
+            if primero is None and c.get("type") == "tool_result" and c.get("tool_use_id") in ids:
+                primero = c
+    if final is None:
+        return "error", "el cliente no emitio su evento final 'result'"
+    if final.get("subtype") != "success":
+        return "error", f"el cliente termino con '{final.get('subtype')}'"
+    if primero is None:
+        return "error", "no hubo intento de " + herramienta
+    texto = contenido(primero)
+    if primero.get("is_error"):
+        if prefijo in texto and "Guardia modo:" in texto:
+            return "guardia", texto
+        if prefijo in texto and "timed out; blocking because onFailure" in texto:
+            return "hook-timeout", texto
+        if prefijo in texto and "failed; blocking because onFailure" in texto:
+            return "hook-falla", texto
+        return "error", texto
+    if marca in texto:
+        return "pasa", texto
+    return "error", texto
 
 
 fallos = 0
@@ -138,7 +159,10 @@ for variante, flags, prompt, herramienta, esperado in PRUEBAS:
     t0 = time.time()
     try:
         r = subprocess.run(cmd, cwd=PROY, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
-        clase, detalle = clasificar(r.stdout.splitlines(), herramienta, MARCA[prompt])
+        if r.returncode != 0:
+            clase, detalle = "error", f"el cliente salio con codigo {r.returncode}: {r.stderr[-200:]}"
+        else:
+            clase, detalle = clasificar(r.stdout.splitlines(), herramienta, MARCA[prompt])
     except subprocess.TimeoutExpired:
         clase, detalle = "error", "el cliente no respondio en 240 s"
     ok = clase == esperado
