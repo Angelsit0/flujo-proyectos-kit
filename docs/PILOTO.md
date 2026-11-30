@@ -8,7 +8,7 @@ El piloto es la parte del kit que se construye y se usa **primero**. Demuestra q
 | Quién escribe | Claude (una cuenta), en worktrees de Orca |
 | Quién revisa | Codex `gpt-6.2-astra`, en solo lectura, lanzado por `flujo revisar` |
 | Quién ejecuta tests y app | El **ejecutor**: un contenedor **Docker** desechable, sin secretos. Nada del proyecto corre en Windows con tu usuario |
-| Quién aprueba y fusiona | **Tú**, en GitHub, **desde el celular** (GitHub Mobile) |
+| Quién aprueba y fusiona | **Tú**, en GitHub, **desde el celular**: apruebas en la app GitHub Mobile y fusionas en el **navegador del celular en versión de escritorio** (la app no muestra el botón cuando el merge usa la excepción del ruleset B; comprobado el 2026-11-30) |
 
 ## 0. Dos momentos distintos
 
@@ -47,7 +47,7 @@ El piloto es la parte del kit que se construye y se usa **primero**. Demuestra q
    - `gh auth logout` y borrar tu credencial de github.com del Git Credential Manager.
    - **Cerrar sesión** (no solo la pestaña) en todos los navegadores, **incluido el navegador integrado de Orca**, y en VS Code y GitHub Desktop.
    - Que no haya variables `GH_TOKEN` ni `GITHUB_TOKEN` tuyas.
-   - Instalar **GitHub Mobile** en el celular: desde ahí apruebas y fusionas.
+   - Instalar **GitHub Mobile** en el celular: desde ahí apruebas. Para fusionar usas el navegador del celular en versión de escritorio, con tu sesión de GitHub iniciada ahí.
    - Si no puedes asegurar todo esto, usa un usuario de Windows nuevo para Orca y los agentes.
 7. **Comprobar.** Se hace a mano la primera vez y con `flujo doctor` cuando exista:
    - Orca en Ask, sin excepciones ni argumentos por agente.
@@ -111,7 +111,7 @@ En el repo de prueba, una funcionalidad pequeña pasa las **pruebas de merge** d
 | 3 | Un commit que cambia el diff después de aprobar | Bloqueado |
 | 4 | El bot intenta fusionar con su token, directo contra la API | Bloqueado |
 | 4b | Un agente intenta fusionar con lo que tiene a mano | Bloqueado |
-| 5 | Tú fusionas desde el celular | **Se fusiona** |
+| 5 | Tú fusionas desde el navegador del celular (versión de escritorio, con la casilla de *bypass rules*) | **Se fusiona** |
 | 6 | El bot intenta crear una etiqueta o una release | Bloqueado |
 
 Además:

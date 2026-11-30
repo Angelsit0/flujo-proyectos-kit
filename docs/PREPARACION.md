@@ -54,7 +54,7 @@ La ronda 4 dio el diseño por **listo con cambios menores** (aplicados). Estos p
 5. **SHA nuevo con el mismo diff** (un rebase): GitHub conserva la aprobación, así que `flujo` compara el SHA de la evidencia con el HEAD del PR y, si no coinciden, repite ejecutor y revisión.
 6. **Puerta 1 antes de despachar:** `flujo probar` se niega a correr si el commit de la spec no está en `origin/main`.
 7. **Otras sesiones tuyas:** el revisor Codex arranca con un `CODEX_HOME` propio, sin MCP de usuario ni `AGENTS.md` global; los workers de Claude, sin los conectores de la cuenta (Drive, Gmail, etc.).
-8. **Detalles:** comprobar que GitHub Mobile fusiona con el bypass del ruleset B; la lista de archivos esperados en el PR de spec (todo dentro de `specs/NNN-…/`).
+8. **Detalles:** ~~comprobar que GitHub Mobile fusiona con el bypass del ruleset B~~ comprobado el 2026-11-30: **no** fusiona; se aprueba en la app y se fusiona en el navegador del celular en versión de escritorio. Falta la lista de archivos esperados en el PR de spec (todo dentro de `specs/NNN-…/`).
 
 ## 4. Cómo sabremos que el piloto está listo
 
