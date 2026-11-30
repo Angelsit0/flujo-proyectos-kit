@@ -69,7 +69,7 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 | D12, identidad que abre los PR | **Dos GitHub Apps**: el bot y la publicadora (2026-11-30) |
 | D13, ejecutor | **Docker** |
 | Repo de prueba | `Angelsit0/flujo-prueba`, público |
-| Quién fusiona | **Tú**, en GitHub, desde el celular |
+| Quién fusiona | **Tú**, en GitHub, desde el celular (aprobar en la app, fusionar en el navegador en versión de escritorio) |
 | Estado TDD | Local (`.flujo/estado.json` no se versiona); la evidencia la produce el ejecutor |
 | Release del perfil CLI | Tag `vX.Y.Z` con su wheel y su atestación, publicada solo por la App publicadora |
 
@@ -92,8 +92,8 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 | 4 | Repos públicos (D6) | ✅ El del kit. El de prueba (`flujo-prueba`) se crea en el punto 5 |
 | 5 | Subir CODEOWNERS y un CI mínimo con el check `flujo` a cada repo, y dejar que corra una vez | ✅ 2026-11-30. En los dos repos el check `flujo` corrió en verde (app `github-actions`) y CODEOWNERS no tiene errores. El repo de prueba es https://github.com/Angelsit0/flujo-prueba |
 | 6 | Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas solo en los dos repos | ✅ 2026-11-30. **Bot** `flujo-bot-angelsit0` (App ID 5993500): solo `contents`, `pull_requests` y `workflows` (escritura), sin webhook, instalado solo en los dos repos (comprobado con su clave). Su clave está en `C:\Users\Angel Gabriel\.flujo\bot\`. **Publicadora** `flujo-publicador-angelsit0` (App ID 5993559): su clave está **solo** en el secreto `PUBLICADOR_CLAVE` del entorno `release` (limitado a `main`) de cada repo, y se borró de la PC. Su instalación se prueba con el ruleset C |
-| 7 | Crear los rulesets A, B y C y probarlos con un PR de ensayo | ✅ 2026-11-30. Activos en los dos repos, con releases inmutables. A sin excepciones; B con excepción solo para el rol admin y solo por PR; C con excepción solo para la publicadora (App ID 5993559). Un push directo a `main` se rechaza (GH013). El PR de ensayo de cada repo lo abrió el bot y lo fusionaste tú desde GitHub Mobile |
-| 7b | **Desde ahora todo cambio a `main` va por PR**: lo abre el bot y tú lo apruebas y fusionas desde el celular | ✅ |
+| 7 | Crear los rulesets A, B y C y probarlos con un PR de ensayo | ✅ 2026-11-30. Activos en los dos repos, con releases inmutables. A sin excepciones; B con excepción solo para el rol admin y solo por PR; C con excepción solo para la publicadora (App ID 5993559). Un push directo a `main` se rechaza (GH013). El PR de ensayo de cada repo (#1) lo abrió el bot y lo aprobaste en GitHub Mobile. Con tu aprobación, el bot **no pudo fusionar** (ruleset B) ni crear una etiqueta o una release (ruleset C). Lo fusionaste tú desde el navegador del celular |
+| 7b | **Desde ahora todo cambio a `main` va por PR**: lo abre el bot; tú lo apruebas en GitHub Mobile y lo fusionas en el navegador del celular en versión de escritorio, marcando *"Merge without waiting for requirements to be met (bypass rules)"*. La app no muestra el botón de merge | ✅ |
 | 8 | Configuración gestionada de Claude (`C:\Program Files\ClaudeCode\managed-settings.json`) | ⏳ Con guía; pide permisos de administrador |
 | 9 | Al final, cerrar tu sesión de GitHub en la PC (gh, Git Credential Manager, navegadores incluido el de Orca, VS Code) | ⏳ Último paso |
 
