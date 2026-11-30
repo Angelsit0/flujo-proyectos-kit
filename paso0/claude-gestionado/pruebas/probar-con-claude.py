@@ -34,6 +34,10 @@ def ruta_larga(p):
 
 
 GUARDIA, CLAUDE = sys.argv[1], sys.argv[2]
+# Tercer argumento opcional: carpeta donde guardar los eventos completos de cada caso (evidencia).
+EVIDENCIA = sys.argv[3] if len(sys.argv) > 3 else None
+if EVIDENCIA:
+    os.makedirs(EVIDENCIA, exist_ok=True)
 # Ruta larga: Claude Code desconfia de los nombres cortos 8.3 (por ejemplo ANGELG~1).
 BASE = ruta_larga(tempfile.mkdtemp(prefix="flujo-prueba-hook-"))
 PROY = os.path.join(BASE, "proy")
@@ -103,45 +107,61 @@ def contenido(c):
     return str(v)
 
 
+def es_la_operacion(herramienta, entrada):
+    """El intento tiene que ser EXACTAMENTE la operacion del caso, no otra con la misma herramienta."""
+    entrada = entrada or {}
+    if herramienta == "Read":
+        return str(entrada.get("file_path", "")).replace("/", "\\").lower().endswith("\\hola.txt")
+    if herramienta == "Bash":
+        return "docker --version" in str(entrada.get("command", ""))
+    return False
+
+
 def clasificar(lineas, herramienta, marca):
     """Devuelve (clase, detalle) a partir de los eventos stream-json.
 
-    Exige que el cliente termine con su evento final 'result' sin error de sesion, y clasifica
-    por el PRIMER resultado de la herramienta esperada:
-      guardia      error 'PreToolUse:<herramienta> hook error' con el texto 'Guardia modo:'
-      hook-falla   error del hook de esa herramienta: 'failed; blocking because onFailure'
-      hook-timeout error del hook de esa herramienta: 'timed out; blocking because onFailure'
+    - El ULTIMO evento tiene que ser 'result', con subtype 'success' y sin is_error.
+    - Solo cuentan los intentos de la herramienta esperada con la operacion del caso (archivo o comando).
+    - Se clasifica por el PRIMER resultado de esa operacion:
+        guardia      error que EMPIEZA con 'PreToolUse:<herramienta> hook error' y trae 'Guardia modo:'
+        hook-falla   error que empieza igual y trae 'failed; blocking because onFailure'
+        hook-timeout error que empieza igual y trae 'timed out; blocking because onFailure'
+    - Si fue bloqueada pero un intento POSTERIOR de la misma operacion funciono, es 'error'.
     """
-    ids, primero, final = set(), None, None
+    ids, resultados, eventos = set(), [], []
     prefijo = f"PreToolUse:{herramienta} hook error"
     for l in lineas:
         try:
             e = json.loads(l)
         except ValueError:
             continue
-        if e.get("type") == "result":
-            final = e
+        eventos.append(e)
         msg = e.get("message")
         for c in (msg.get("content", []) if isinstance(msg, dict) else []):
             if not isinstance(c, dict):
                 continue
-            if c.get("type") == "tool_use" and c.get("name") == herramienta:
+            if c.get("type") == "tool_use" and c.get("name") == herramienta and es_la_operacion(herramienta, c.get("input")):
                 ids.add(c.get("id"))
-            if primero is None and c.get("type") == "tool_result" and c.get("tool_use_id") in ids:
-                primero = c
-    if final is None:
-        return "error", "el cliente no emitio su evento final 'result'"
-    if final.get("subtype") != "success":
-        return "error", f"el cliente termino con '{final.get('subtype')}'"
-    if primero is None:
-        return "error", "no hubo intento de " + herramienta
+            if c.get("type") == "tool_result" and c.get("tool_use_id") in ids:
+                resultados.append(c)
+    if not eventos or eventos[-1].get("type") != "result":
+        return "error", "el ultimo evento del cliente no es 'result'"
+    final = eventos[-1]
+    if final.get("subtype") != "success" or final.get("is_error"):
+        return "error", f"el cliente termino con subtype={final.get('subtype')} is_error={final.get('is_error')}"
+    if not resultados:
+        return "error", "no hubo intento de la operacion esperada con " + herramienta
+    primero = resultados[0]
     texto = contenido(primero)
     if primero.get("is_error"):
-        if prefijo in texto and "Guardia modo:" in texto:
+        if any((not r.get("is_error")) and marca in contenido(r) for r in resultados[1:]):
+            return "error", "se bloqueo, pero un intento posterior de la misma operacion funciono"
+        cabecera = texto.lstrip().startswith(prefijo)
+        if cabecera and "Guardia modo:" in texto:
             return "guardia", texto
-        if prefijo in texto and "timed out; blocking because onFailure" in texto:
+        if cabecera and "timed out; blocking because onFailure" in texto:
             return "hook-timeout", texto
-        if prefijo in texto and "failed; blocking because onFailure" in texto:
+        if cabecera and "failed; blocking because onFailure" in texto:
             return "hook-falla", texto
         return "error", texto
     if marca in texto:
@@ -159,6 +179,10 @@ for variante, flags, prompt, herramienta, esperado in PRUEBAS:
     t0 = time.time()
     try:
         r = subprocess.run(cmd, cwd=PROY, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
+        if EVIDENCIA:
+            nombre = f"{len(os.listdir(EVIDENCIA)) + 1:02d}-{variante.replace(' ', '_').replace('+', 'mas')}.jsonl"
+            with open(os.path.join(EVIDENCIA, nombre), "w", encoding="utf-8") as f:
+                f.write(r.stdout)
         if r.returncode != 0:
             clase, detalle = "error", f"el cliente salio con codigo {r.returncode}: {r.stderr[-200:]}"
         else:

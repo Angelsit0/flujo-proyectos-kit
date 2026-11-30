@@ -1,33 +1,40 @@
 # Instala la configuracion gestionada de Claude Code con la guardia "modo" (paso 0, D14).
 #
-# SE CORRE DESDE LA CUENTA DE ADMINISTRADOR LIMPIA "instalador", NUNCA desde tu usuario: todo lo
-# que se ejecuta como administrador dentro de tu usuario hereda su entorno (variables, perfil,
-# configuracion de Git, certificados), y un agente que trabajo ahi pudo haberlo alterado. En una
-# cuenta nueva, donde nunca corrio un agente, ese entorno esta limpio. El README lo explica paso a paso
-# y llama a este script desde el bloque unico de instalacion.
+# SE CORRE DESDE LA CUENTA DE ADMINISTRADOR LIMPIA "instalador", nunca desde tu usuario: lo que se
+# ejecuta como administrador dentro de tu usuario hereda su entorno (variables como COR_PROFILER,
+# perfil, configuracion de Git), y un agente que trabajo ahi pudo alterarlo. El README lo explica.
 #
-#   instalar.ps1 -Commit <SHA de 40> -SidAgentes <SID de agentes> -UsuarioExento '<tu usuario>'
+#   instalar.ps1 -Commit <SHA de 40> -UsuarioExento '<tu usuario>' -SoloVerificar
+#       Solo comprueba la cuenta, la carpeta y la copia (pasos 1 y 2). El bloque del README lo
+#       corre ANTES de crear 'agentes'.
+#   instalar.ps1 -Commit <SHA de 40> -UsuarioExento '<tu usuario>' -SidAgentes <SID de agentes>
+#       Instala.
 #
 # Orden. Hasta el paso 8 no se toca nada de lo instalado. Si la activacion o la verificacion
-# fallan, se restaura lo anterior y se verifica la restauracion.
-#  1. Entorno: administrador, 64 bits, C:\Program Files protegido, cuenta distinta de la tuya y
-#     de 'agentes', una sola instalacion a la vez.
+# fallan, se restaura lo anterior y se compara con los hashes que tenia.
+#  1. Entorno: cuenta 'instalador', administrador, 64 bits, C:\Program Files protegido, sin una
+#     instalacion interrumpida pendiente (marca persistente), una sola instalacion a la vez.
 #  2. La copia: en C:\Program Files\flujo-instalador-*, protegida (solo Administradores, SYSTEM y
-#     TrustedInstaller pueden escribir), en el commit exacto, sin cambios, y ese commit esta en main.
+#     TrustedInstaller pueden ser duenos o escribir), en el commit exacto, sin cambios, y ese
+#     commit ya esta en main.
 #  3. 'agentes': existe con ese SID, habilitado y solo en el grupo Usuarios.
 #  4. Usuario exento (el tuyo): lo confirmas escribiendo SI.
-#  5. Conflictos: ninguna otra politica de Claude (registro HKLM, managed-settings.d) y, si ya hay
-#     algo en C:\Program Files\ClaudeCode, tiene que ser una instalacion de este kit, reconocida por
-#     su manifiesto y sus hashes. Si no, se detiene sin tocarla.
-#  6. Preparacion en una carpeta nueva y protegida: guardia compilada, exentos.txt, JSON, manifiesto.
-#  7. Pruebas de la guardia preparada (27 casos, exento y no exento) dentro de la carpeta protegida.
-#  8. Respaldo verificado y activacion: primera vez = renombrar la carpeta preparada (atomico);
-#     actualizacion = reemplazo atomico archivo por archivo, el JSON al final. Nunca queda sin JSON.
-#  9. Verificacion: hashes, dueno y permisos; prueba de la guardia instalada. Si falla, restaura.
+#  5. Conflictos: ninguna otra politica de Claude. Lo que ya haya en C:\Program Files\ClaudeCode
+#     tiene que ser una instalacion de este kit, reconocida por su manifiesto y sus hashes.
+#  6. Preparacion en una carpeta nueva y protegida: guardia, exentos.txt, JSON y manifiesto.
+#  7. Pruebas de la guardia preparada: como NO exento (la cuenta instalador no esta exenta) y,
+#     con una copia aparte que exime a instalador, el camino exento. Tu exencion real se prueba
+#     al volver a tu usuario (punto 9 de docs/ESTADO.md).
+#  8. Marca de instalacion en curso, respaldo verificado y activacion: la primera vez se renombra
+#     la carpeta preparada (atomico); en una actualizacion se reemplaza archivo por archivo
+#     (atomico), con el JSON al final.
+#  9. Verificacion: manifiesto, duenos y permisos, y prueba de la guardia instalada. Si algo falla,
+#     se restaura lo anterior y se compara con sus hashes. La marca solo se borra si todo cuadra.
 param(
     [Parameter(Mandatory = $true)][string]$Commit,
-    [Parameter(Mandatory = $true)][string]$SidAgentes,
-    [Parameter(Mandatory = $true)][string]$UsuarioExento
+    [Parameter(Mandatory = $true)][string]$UsuarioExento,
+    [string]$SidAgentes = '',
+    [switch]$SoloVerificar
 )
 $ErrorActionPreference = 'Stop'
 $env:PSModulePath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\Modules'
@@ -37,11 +44,14 @@ $env:GIT_CONFIG_NOSYSTEM = '1'; $env:GIT_CONFIG_GLOBAL = 'NUL'
 $ps = Join-Path $PSHOME 'powershell.exe'
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $icacls = Join-Path $env:SystemRoot 'System32\icacls.exe'
+$SIN_RESPALDO = [System.Management.Automation.Language.NullString]::Value   # $null llega como "" a .NET
 
 $SID_ADMINS = 'S-1-5-32-544'; $SID_USUARIOS = 'S-1-5-32-545'; $SID_SYSTEM = 'S-1-5-18'
 $SID_TRUSTEDINSTALLER = 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'
 # Lista CERRADA: solo estas identidades pueden ser duenas o tener permisos de escritura.
 $CONFIABLES = @($SID_ADMINS, $SID_SYSTEM, $SID_TRUSTEDINSTALLER)
+$DESTINO = 'C:\Program Files\ClaudeCode'
+$MARCA = 'C:\Program Files\ClaudeCode.instalando'
 $RUTA_GUARDIA = 'C:\Program Files\ClaudeCode\guardias\modo.exe'
 $ARCHIVOS = @('guardias\modo.exe', 'guardias\exentos.txt', 'guardias\instalacion.json', 'managed-settings.json')
 # Escribir, anexar, crear, atributos, borrar, borrar hijos, cambiar permisos o dueno, genericos.
@@ -88,31 +98,38 @@ function Invoke-Pruebas([string]$exe, [switch]$Exento) {
     if ($codigo -ne 0) { throw "La guardia $exe fallo las pruebas$(if ($Exento) { ' como exento' } else { ' como NO exento' })." }
 }
 function Get-Hash([string]$ruta) { (Get-FileHash -LiteralPath $ruta -Algorithm SHA256).Hash }
+function Get-Hashes([string]$raiz) { $h = @{}; foreach ($rel in $ARCHIVOS) { $h[$rel] = Get-Hash (Join-Path $raiz $rel) }; $h }
+function Test-MismosHashes([string]$raiz, $esperados) {
+    foreach ($rel in $ARCHIVOS) { if ((Get-Hash (Join-Path $raiz $rel)) -ne $esperados[$rel]) { return $false } }
+    return $true
+}
 function Test-Manifiesto([string]$raiz) {
-    # Devuelve $true si $raiz es una instalacion de este kit: exactamente los archivos conocidos y
-    # con los hashes de su manifiesto.
-    # La base sale de lo que devuelve Windows (ruta larga), no de $raiz (podria ser un nombre corto 8.3).
+    # $true si $raiz es una instalacion de este kit: exactamente los archivos conocidos, un
+    # manifiesto completo y los hashes que el manifiesto declara.
     $primero = Get-ChildItem -LiteralPath $raiz -Force | Select-Object -First 1
     if (-not $primero) { return $false }
-    $base = Split-Path -Parent $primero.FullName
+    $base = Split-Path -Parent $primero.FullName   # ruta larga, aunque $raiz venga en forma 8.3
     $hay = @(Get-ChildItem -LiteralPath $raiz -Recurse -Force -File | ForEach-Object { $_.FullName.Substring($base.Length + 1) })
     $dirs = @(Get-ChildItem -LiteralPath $raiz -Recurse -Force -Directory | ForEach-Object { $_.FullName.Substring($base.Length + 1) })
-    $hayTexto = (@($hay | Sort-Object) -join '|')
-    $esperado = (@($ARCHIVOS | Sort-Object) -join '|')
-    if ($hayTexto -ne $esperado) { return $false }
+    if ((@($hay | Sort-Object) -join '|') -ne (@($ARCHIVOS | Sort-Object) -join '|')) { return $false }
     if ((@($dirs) -join '|') -ne 'guardias') { return $false }
     try { $m = Get-Content -LiteralPath (Join-Path $raiz 'guardias\instalacion.json') -Raw | ConvertFrom-Json } catch { return $false }
-    if ($m.kit -ne 'flujo-proyectos-kit') { return $false }
+    if ($m.kit -ne 'flujo-proyectos-kit' -or "$($m.commit)" -notmatch '^[0-9a-f]{40}$' -or "$($m.exento)" -notmatch '^S-1-5-21-') { return $false }
     foreach ($rel in 'guardias\modo.exe', 'guardias\exentos.txt', 'managed-settings.json') {
-        if ($m.sha256.$rel -ne (Get-Hash (Join-Path $raiz $rel))) { return $false }
+        if (-not $m.sha256.$rel -or $m.sha256.$rel -ne (Get-Hash (Join-Path $raiz $rel))) { return $false }
     }
     return $true
+}
+function Remove-Temporales([string]$raiz) {
+    Get-ChildItem -LiteralPath $raiz -Recurse -Force -File -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like '*.nuevo' -or $_.Name -like '*.restaurar' } | Remove-Item -Force
 }
 
 $prep = $null; $respaldo = $null; $mutex = $null; $tengoMutex = $false
 try {
 # --- 1. Entorno -------------------------------------------------------------------------------
 $yo = [Security.Principal.WindowsIdentity]::GetCurrent()
+if ($yo.Name -notmatch '\\instalador$') { throw "Esta instalacion se hace desde la cuenta 'instalador' (estas como $($yo.Name)). Ver README." }
 if (-not ([Security.Principal.WindowsPrincipal]$yo).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Abre PowerShell como administrador.' }
 if (-not [Environment]::Is64BitProcess) { throw 'Usa Windows PowerShell de 64 bits.' }
 if ($env:ProgramFiles -ne 'C:\Program Files') { throw "Program Files esta en $env:ProgramFiles; la configuracion espera C:\Program Files." }
@@ -120,16 +137,15 @@ foreach ($h in $git, $ps, $csc, $icacls) { if (-not (Test-Path -LiteralPath $h))
 $exento = Get-LocalUser -Name $UsuarioExento -ErrorAction SilentlyContinue
 if (-not $exento) { throw "No existe el usuario '$UsuarioExento'." }
 $SidExento = $exento.SID.Value
-if ($yo.User.Value -eq $SidExento) { throw "Estas en tu usuario personal. Esta instalacion se hace desde la cuenta 'instalador' (ver README)." }
-if ($yo.User.Value -eq $SidAgentes) { throw "Estas en el usuario 'agentes'. Esta instalacion se hace desde la cuenta 'instalador'." }
-if ($SidExento -eq $SidAgentes) { throw "El usuario exento no puede ser 'agentes'." }
+if ($SidExento -eq $yo.User.Value) { throw 'El usuario exento no puede ser la cuenta instalador.' }
 Test-Protegido $env:ProgramFiles -SoloEste
 $mutex = New-Object System.Threading.Mutex($false, 'Global\flujo-instalar-claude-gestionado')
-try { $tengoMutex = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] {
-    $tengoMutex = $true
-    throw 'Una instalacion anterior se interrumpio. Revisa C:\Program Files\ClaudeCode* a mano antes de volver a instalar.'
-}
+try { $tengoMutex = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $tengoMutex = $true }
 if (-not $tengoMutex) { throw 'Ya hay otra instalacion en curso.' }
+if (Test-Path -LiteralPath $MARCA) {
+    throw ("Una instalacion anterior se interrumpio (existe $MARCA). Revisa $DESTINO y sus respaldos a mano. " +
+           'Cuando este todo en orden, borra esa marca y vuelve a instalar.')
+}
 
 # --- 2. La copia ------------------------------------------------------------------------------
 if ($Commit -notmatch '^[0-9a-f]{40}$') { throw 'Pasa el SHA COMPLETO del commit (40 caracteres, en minusculas).' }
@@ -151,13 +167,16 @@ $null = Invoke-Git fetch --quiet origin '+refs/heads/main:refs/remotes/origin/ma
 & $git -c "safe.directory=$repo" -C $repo merge-base --is-ancestor $Commit 'refs/remotes/origin/main'
 if ($LASTEXITCODE -eq 1) { throw "El commit $Commit no esta en main de GitHub: aprueba y fusiona el PR primero." }
 if ($LASTEXITCODE -ne 0) { throw 'git merge-base fallo.' }
-Write-Host "Copia protegida y limpia en $Commit, que ya esta en main de GitHub."
+Write-Host "Cuenta instalador, copia protegida y limpia en $Commit, que ya esta en main de GitHub."
+if ($SoloVerificar) { Write-Host 'Verificacion previa correcta.'; return }
 
 # --- 3. Usuario agentes -----------------------------------------------------------------------
+if ($SidAgentes -notmatch '^S-1-5-21-') { throw 'Falta -SidAgentes (el SID del usuario agentes).' }
 $ag = Get-LocalUser -Name 'agentes' -ErrorAction SilentlyContinue
 if (-not $ag) { throw "No existe el usuario 'agentes'." }
 if ($ag.SID.Value -ne $SidAgentes) { throw "El usuario 'agentes' tiene SID $($ag.SID.Value), no $SidAgentes." }
 if (-not $ag.Enabled) { throw "El usuario 'agentes' esta deshabilitado." }
+if ($SidAgentes -eq $SidExento) { throw "El usuario exento no puede ser 'agentes'." }
 $gruposAg = @(Get-LocalGroup | Where-Object { @(Get-LocalGroupMember -Group $_ | Where-Object { $_.SID.Value -eq $SidAgentes }).Count -gt 0 })
 if ($gruposAg.Count -ne 1 -or $gruposAg[0].SID.Value -ne $SID_USUARIOS) {
     throw ("'agentes' debe estar SOLO en Usuarios; esta en: " + (($gruposAg | ForEach-Object { $_.Name }) -join ', '))
@@ -170,14 +189,15 @@ Write-Host "Usuario que quedara EXENTO (Claude sigue igual que antes para el): $
 if ((Read-Host 'Escribe SI si es tu usuario personal') -cne 'SI') { throw 'Cancelado: no se cambio nada.' }
 
 # --- 5. Conflictos ----------------------------------------------------------------------------
-$destino = Join-Path $env:ProgramFiles 'ClaudeCode'
 if (Test-Path 'HKLM:\SOFTWARE\Policies\ClaudeCode') { throw 'Ya hay una politica de Claude en el registro (HKLM\SOFTWARE\Policies\ClaudeCode). Se detiene sin tocarla.' }
-$hayAnterior = Test-Path -LiteralPath $destino
+$hayAnterior = Test-Path -LiteralPath $DESTINO
+$hashesAnteriores = $null
 if ($hayAnterior) {
-    Test-Protegido $destino
-    if (-not (Test-Manifiesto $destino)) {
-        throw "En $destino hay una configuracion que no es una instalacion reconocible de este kit (manifiesto o hashes no coinciden). Se detiene sin tocarla."
+    Test-Protegido $DESTINO
+    if (-not (Test-Manifiesto $DESTINO)) {
+        throw "En $DESTINO hay una configuracion que no es una instalacion reconocible de este kit (o esta desactivada). Se detiene sin tocarla."
     }
+    $hashesAnteriores = Get-Hashes $DESTINO
     Write-Host 'Hay una instalacion anterior de este kit, reconocida por su manifiesto.'
 }
 
@@ -205,72 +225,84 @@ $manifiesto = [ordered]@{
 $manifiesto | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $prep 'guardias\instalacion.json') -Encoding ASCII
 Set-Seguro $prep
 Test-Protegido $prep
+$exentosLeido = @(Get-Content -LiteralPath (Join-Path $prep 'guardias\exentos.txt') | Where-Object { $_.Trim() })
+if ($exentosLeido.Count -ne 1 -or $exentosLeido[0].Trim() -ne $SidExento) { throw 'exentos.txt no contiene exactamente tu SID.' }
 
 # --- 7. Probar lo preparado (todo dentro de la carpeta protegida) ------------------------------
-Invoke-Pruebas (Join-Path $prep 'guardias\modo.exe') -Exento
-$sinEx = Join-Path $prep 'sin-exentos'
-New-Item -ItemType Directory -Path $sinEx | Out-Null
-Copy-Item -LiteralPath (Join-Path $prep 'guardias\modo.exe') -Destination $sinEx
+# La cuenta instalador NO esta exenta: la guardia preparada tiene que bloquearla como a 'agentes'.
+Invoke-Pruebas (Join-Path $prep 'guardias\modo.exe')
+# Camino exento: una copia aparte cuyo exentos.txt exime a la cuenta instalador.
+$pe = Join-Path $prep 'prueba-exento'
+New-Item -ItemType Directory -Path $pe | Out-Null
+Copy-Item -LiteralPath (Join-Path $prep 'guardias\modo.exe') -Destination $pe
+Set-Content -LiteralPath (Join-Path $pe 'exentos.txt') -Value $yo.User.Value -Encoding ASCII
 Set-Seguro $prep
 Test-Protegido $prep
-Invoke-Pruebas (Join-Path $sinEx 'modo.exe')
-Remove-Item -LiteralPath $sinEx -Recurse -Force
+Invoke-Pruebas (Join-Path $pe 'modo.exe') -Exento
+Remove-Item -LiteralPath $pe -Recurse -Force
 if (-not (Test-Manifiesto $prep)) { throw 'La carpeta preparada no coincide con su manifiesto.' }
 
-# --- 8. Respaldar y activar -------------------------------------------------------------------
+# --- 8. Marca, respaldo y activacion ----------------------------------------------------------
+Set-Content -LiteralPath $MARCA -Value "commit=$Commit inicio=$((Get-Date).ToString('s'))" -Encoding ASCII
 if ($hayAnterior) {
-    $respaldo = "$destino.respaldo-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
-    Copy-Item -LiteralPath $destino -Destination $respaldo -Recurse
+    $respaldo = "$DESTINO.respaldo-" + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    Copy-Item -LiteralPath $DESTINO -Destination $respaldo -Recurse
     Set-Seguro $respaldo
-    if (-not (Test-Manifiesto $respaldo)) { throw 'El respaldo no coincide con la instalacion anterior. No se cambio nada.' }
+    Test-Protegido $respaldo
+    if (-not (Test-MismosHashes $respaldo $hashesAnteriores)) { throw 'El respaldo no coincide con la instalacion anterior.' }
     Write-Host "Respaldo verificado en $respaldo"
 }
 function Restore-Anterior {
     Write-Host 'Restaurando lo que habia antes...'
     if ($hayAnterior) {
+        Remove-Temporales $DESTINO
         foreach ($rel in $ARCHIVOS) {
-            $tmp = Join-Path $destino ($rel + '.restaurar')
+            $tmp = Join-Path $DESTINO ($rel + '.restaurar')
             Copy-Item -LiteralPath (Join-Path $respaldo $rel) -Destination $tmp -Force
-            [IO.File]::Replace($tmp, (Join-Path $destino $rel), $null)
+            [IO.File]::Replace($tmp, (Join-Path $DESTINO $rel), $SIN_RESPALDO)
         }
-        Set-Seguro $destino
-        if (-not (Test-Manifiesto $destino)) { throw "La restauracion no coincide con el respaldo $respaldo. Revisalo a mano." }
-        Test-Protegido $destino
-        Write-Host "Restaurado y verificado desde $respaldo."
-    } elseif (Test-Path -LiteralPath $destino) {
-        Remove-Item -LiteralPath $destino -Recurse -Force
+        Remove-Temporales $DESTINO
+        Set-Seguro $DESTINO
+        Test-Protegido $DESTINO
+        if (-not (Test-MismosHashes $DESTINO $hashesAnteriores) -or -not (Test-Manifiesto $DESTINO)) {
+            throw "La restauracion no coincide con lo que habia. Revisa $DESTINO y $respaldo a mano (la marca $MARCA queda puesta)."
+        }
+        Write-Host "Restaurado y verificado: coincide con lo que habia antes ($respaldo)."
+    } elseif (Test-Path -LiteralPath $DESTINO) {
+        Remove-Item -LiteralPath $DESTINO -Recurse -Force
         Write-Host 'Se retiro la instalacion nueva; no habia nada antes.'
     }
+    Remove-Item -LiteralPath $MARCA -Force
 }
 try {
     if (-not $hayAnterior) {
-        Move-Item -LiteralPath $prep -Destination $destino   # renombrado atomico en el mismo disco
+        Move-Item -LiteralPath $prep -Destination $DESTINO   # renombrado atomico en el mismo disco
         $prep = $null
     } else {
         # Reemplazo atomico archivo por archivo; el JSON al final. Nunca queda sin managed-settings.json.
         foreach ($rel in $ARCHIVOS) {
-            $tmp = Join-Path $destino ($rel + '.nuevo')
+            $tmp = Join-Path $DESTINO ($rel + '.nuevo')
             Copy-Item -LiteralPath (Join-Path $prep $rel) -Destination $tmp -Force
-            [IO.File]::Replace($tmp, (Join-Path $destino $rel), $null)
+            [IO.File]::Replace($tmp, (Join-Path $DESTINO $rel), $SIN_RESPALDO)
         }
     }
     # --- 9. Verificar lo instalado --------------------------------------------------------------
-    Set-Seguro $destino
-    Test-Protegido $destino
-    if (-not (Test-Manifiesto $destino)) { throw 'Lo instalado no coincide con su manifiesto.' }
-    $m = Get-Content -LiteralPath (Join-Path $destino 'guardias\instalacion.json') -Raw | ConvertFrom-Json
+    Set-Seguro $DESTINO
+    Test-Protegido $DESTINO
+    if (-not (Test-Manifiesto $DESTINO)) { throw 'Lo instalado no coincide con su manifiesto.' }
+    $m = Get-Content -LiteralPath (Join-Path $DESTINO 'guardias\instalacion.json') -Raw | ConvertFrom-Json
     if ($m.commit -ne $Commit) { throw 'El manifiesto instalado no es de este commit.' }
-    Invoke-Pruebas $RUTA_GUARDIA -Exento
+    Invoke-Pruebas $RUTA_GUARDIA   # instalador no esta exento: la guardia instalada tiene que bloquearla
 } catch {
     $motivo = $_.Exception.Message
     Restore-Anterior
     throw "Fallo la activacion; se restauro lo anterior. Motivo: $motivo"
 }
+Remove-Item -LiteralPath $MARCA -Force
 
-Get-ChildItem -LiteralPath $destino -Recurse -File | ForEach-Object { Write-Host ('OK  {0}  {1}' -f $_.FullName, (Get-Hash $_.FullName).Substring(0, 16)) }
+Get-ChildItem -LiteralPath $DESTINO -Recurse -File | ForEach-Object { Write-Host ('OK  {0}  {1}' -f $_.FullName, (Get-Hash $_.FullName).Substring(0, 16)) }
 Write-Host ''
-Write-Host 'Listo. Cierra sesion en esta cuenta, entra con tu usuario y abre una sesion nueva de Claude.'
-Write-Host "Para desactivar: borra $destino\managed-settings.json como administrador."
+Write-Host 'Listo. Cierra esta ventana, cierra sesion en instalador, entra con tu usuario y abre una sesion nueva de Claude.'
 if ($respaldo) { Write-Host "Respaldo de la version anterior: $respaldo" }
 
 } finally {
