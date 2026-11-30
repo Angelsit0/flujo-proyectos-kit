@@ -1,46 +1,4 @@
 {
-  "permissions": {
-    "disableBypassPermissionsMode": "disable",
-    "disableAutoMode": "disable",
-    "deny": [
-      "Bash(gh pr merge)",
-      "Bash(gh pr merge *)",
-      "Bash(gh pr review)",
-      "Bash(gh pr review *)",
-      "Bash(gh auth)",
-      "Bash(gh auth *)",
-      "Bash(docker)",
-      "Bash(docker *)",
-      "Bash(docker.exe)",
-      "Bash(docker.exe *)",
-      "Bash(podman)",
-      "Bash(podman *)",
-      "Bash(podman.exe)",
-      "Bash(podman.exe *)",
-      "Bash(wsl)",
-      "Bash(wsl *)",
-      "Bash(wsl.exe)",
-      "Bash(wsl.exe *)",
-      "PowerShell(gh pr merge)",
-      "PowerShell(gh pr merge *)",
-      "PowerShell(gh pr review)",
-      "PowerShell(gh pr review *)",
-      "PowerShell(gh auth)",
-      "PowerShell(gh auth *)",
-      "PowerShell(docker)",
-      "PowerShell(docker *)",
-      "PowerShell(docker.exe)",
-      "PowerShell(docker.exe *)",
-      "PowerShell(podman)",
-      "PowerShell(podman *)",
-      "PowerShell(podman.exe)",
-      "PowerShell(podman.exe *)",
-      "PowerShell(wsl)",
-      "PowerShell(wsl *)",
-      "PowerShell(wsl.exe)",
-      "PowerShell(wsl.exe *)"
-    ]
-  },
   "hooks": {
     "PreToolUse": [
       {
@@ -48,14 +6,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell.exe",
+            "command": "C:\\Program Files\\ClaudeCode\\guardias\\modo.exe",
             "args": [
-              "-NoProfile",
-              "-NonInteractive",
-              "-ExecutionPolicy",
-              "Bypass",
-              "-File",
-              "C:\\Program Files\\ClaudeCode\\guardias\\modo.ps1"
+              "--guardia-modo"
             ],
             "timeout": 10,
             "onFailure": "block"
