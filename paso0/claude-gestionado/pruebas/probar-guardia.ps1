@@ -8,7 +8,9 @@ param(
     [switch]$Exento
 )
 $ErrorActionPreference = 'Stop'
-$casos = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'casos.json') -Raw | ConvertFrom-Json)
+# En PowerShell 5.1, ConvertFrom-Json emite la lista como UN objeto: se asigna primero y luego se desenvuelve.
+$leidos = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'casos.json') -Raw | ConvertFrom-Json
+$casos = @($leidos)
 # La serie tiene que estar completa: una lista vacia o recortada no puede "pasar".
 $MINIMO = 27
 if ($casos.Count -lt $MINIMO) { Write-Host "casos.json tiene $($casos.Count) casos; se esperan al menos $MINIMO."; exit 1 }
