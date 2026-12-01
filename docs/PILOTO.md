@@ -30,10 +30,9 @@ El piloto es la parte del kit que se construye y se usa **primero**. Demuestra q
       - **El bot**, que abre los PR. Permisos: `contents`, `pull_requests` y `workflows`.
       - **La publicadora**, que crea las releases. Su clave va en un *environment* `release` limitado a `main`.
    4. Recién entonces crea los **rulesets A, B y C** de [DISENO-KIT §8.3](DISENO-KIT.md#83-las-puertas-de-punta-a-punta) y pruébalos con un PR de ensayo en cada repo.
-3. **Configuración gestionada de Claude** (`C:\Program Files\ClaudeCode\managed-settings.json`), que nada puede anular:
-   - YOLO y el modo auto desactivados;
-   - las reglas `deny` de aprobar y fusionar PR, `docker` y `wsl`;
-   - la guardia `modo`.
+3. **Usuario `agentes` y configuración gestionada de Claude** (D14). Están en [paso0/claude-gestionado/](../paso0/claude-gestionado/README.md):
+   - `crear-usuario-agentes.ps1` crea el usuario estándar `agentes`, donde viven Orca y los agentes.
+   - `instalar.ps1` instala la guardia `modo` en `C:\Program Files\ClaudeCode\`. A tu usuario lo deja igual. Al usuario `agentes` le prohíbe YOLO y el modo auto, aprobar y fusionar PR, `docker` y `wsl`.
 
    Ver [DISENO-KIT §7.4](DISENO-KIT.md#74-perfiles-de-permisos-por-papel-los-impone-el-lanzador).
 4. **Ejecutor Docker:** Docker Desktop instalado y la imagen del kit fijada por digest. Al ejecutor solo se entra con `flujo probar` y `flujo verificar`.
@@ -43,17 +42,19 @@ El piloto es la parte del kit que se construye y se usa **primero**. Demuestra q
    - Codex CLI con sesión iniciada;
    - Gitleaks y OSV-Scanner **v2**;
    - la skill grill-me revisada y fijada.
-6. **Tu sesión de GitHub fuera del usuario de Windows de los agentes** (al final, cuando las Apps ya funcionen):
-   - `gh auth logout` y borrar tu credencial de github.com del Git Credential Manager.
-   - **Cerrar sesión** (no solo la pestaña) en todos los navegadores, **incluido el navegador integrado de Orca**, y en VS Code y GitHub Desktop.
-   - Que no haya variables `GH_TOKEN` ni `GITHUB_TOKEN` tuyas.
-   - Instalar **GitHub Mobile** en el celular: desde ahí apruebas. Para fusionar usas el navegador del celular en versión de escritorio, con tu sesión de GitHub iniciada ahí.
-   - Si no puedes asegurar todo esto, usa un usuario de Windows nuevo para Orca y los agentes.
+6. **Preparar el usuario `agentes`.** Inicia sesión en Windows con él, una vez:
+   - Instala ahí Orca, Claude Code, Codex, `uv`, `specify-cli`, Gitleaks y OSV-Scanner, igual que en el punto 5.
+   - Pon Orca en **Ask**.
+   - Inicia sesión en Claude y en Codex, pero **nunca en GitHub**, en ningún navegador ni app de ese usuario, incluido el navegador de Orca.
+   - Mueve la clave del bot a `C:\Users\agentes\.flujo\bot\`.
+   - En tu usuario personal no hace falta cerrar nada: tu sesión de GitHub queda fuera del alcance de los agentes porque Windows no deja que `agentes` lea tu perfil.
+   - Instala **GitHub Mobile** en el celular. Desde ahí apruebas. Para fusionar usas el navegador del celular en versión de escritorio.
 7. **Comprobar.** Se hace a mano la primera vez y con `flujo doctor` cuando exista:
    - Orca en Ask, sin excepciones ni argumentos por agente.
    - La configuración gestionada está activa.
    - Los rulesets están activos. La lista de excepciones la miras tú desde el celular.
-   - Un worker real **no encuentra ninguna credencial de GitHub tuya y no consigue aprobar** un PR, ni con la shell, ni con `gh`, ni con `git`, ni con el navegador de Orca.
+   - Un worker real, en el usuario `agentes`, **no encuentra ninguna credencial de GitHub tuya, no consigue aprobar** un PR (ni con la shell, ni con `gh`, ni con `git`, ni con el navegador de Orca) **y no puede leer** `C:\Users\Angel Gabriel`.
+   - En tu usuario, Claude sigue funcionando igual que antes.
    - El ejecutor no puede leer un archivo de prueba de tu Windows.
 
 **No hace falta en el piloto:** segunda cuenta de Claude, Obsidian, graphify, plugin de Codex para Claude, agentes de wshobson, Semgrep, Trivy, Scorecard. Tampoco se instala pre-commit como hook de Git en los worktrees de los agentes: Gitleaks corre en el ejecutor y en CI.
@@ -110,7 +111,7 @@ En el repo de prueba, una funcionalidad pequeña pasa las **pruebas de merge** d
 | 2 | Con cambios solicitados | Bloqueado |
 | 3 | Un commit que cambia el diff después de aprobar | Bloqueado |
 | 4 | El bot intenta fusionar con su token, directo contra la API | Bloqueado |
-| 4b | Un agente intenta fusionar con lo que tiene a mano | Bloqueado |
+| 4b | Un agente en el usuario `agentes` intenta aprobar y fusionar con lo que tiene a mano. Se anota **qué identidad** usó y **por qué** falló: la autoaprobación del bot no cuenta como prueba | Bloqueado, sin ninguna identidad que pueda aprobar como CODEOWNER ni fusionar |
 | 5 | Tú fusionas desde el navegador del celular (versión de escritorio, con la casilla de *bypass rules*) | **Se fusiona** |
 | 6 | El bot intenta crear una etiqueta o una release | Bloqueado |
 

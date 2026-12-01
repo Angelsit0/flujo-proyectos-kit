@@ -69,6 +69,7 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 | D12, identidad que abre los PR | **Dos GitHub Apps**: el bot y la publicadora (2026-11-30) |
 | D13, ejecutor | **Docker** |
 | Repo de prueba | `Angelsit0/flujo-prueba`, público |
+| D14, dónde corren Orca y los agentes | En un **usuario de Windows aparte, `agentes`**, sin sesión de GitHub. Tu usuario y tus otros proyectos no cambian (2026-11-30) |
 | Quién fusiona | **Tú**, en GitHub, desde el celular (aprobar en la app, fusionar en el navegador en versión de escritorio) |
 | Estado TDD | Local (`.flujo/estado.json` no se versiona); la evidencia la produce el ejecutor |
 | Release del perfil CLI | Tag `vX.Y.Z` con su wheel y su atestación, publicada solo por la App publicadora |
@@ -77,6 +78,18 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 
 - Público en https://github.com/Angelsit0/flujo-proyectos-kit, rama `main`.
 - Antes de hacerlo público, el historial se reemplazó por un commit limpio, porque los commits viejos tenían datos personales y de proyectos externos. El historial completo quedó **solo en tu PC**, en la etiqueta local `respaldo-historial-privado-2026-11-29`. Esa etiqueta **no se sube**: `git push` sin `--tags`.
+
+### Revisión del paso 0 con Codex (30-nov): 12 rondas hasta LISTO
+
+El PR #3 (usuario `agentes`, guardia `modo`, instalador y traspaso de la clave) pasó **12 rondas** de Codex `gpt-6.2-astra` en solo lectura. Entre ronda y ronda se corrigió lo encontrado. La ronda 12, sobre `7650a57`, dio **LISTO para fusionar e instalar**. Los informes están en [revision/](revision/2026-11-30-informe-codex-paso0.md) (`…-paso0.md` y `…-paso0-ronda2.md` a `…-ronda11.md`).
+
+Lo más importante que se aprendió:
+- **La instalación se hace desde una cuenta limpia, `instalador`:** lo que se ejecuta como administrador dentro del usuario del dueño hereda su entorno (`COR_PROFILER`, perfil, configuración de Git).
+- **Analizar la sintaxis no basta, hay que ejecutar:** el banco `pruebas/probar-bloques-readme.py` corre los bloques literales del README. Así salieron a la luz el alias `h` (`Get-History`), que habría detenido el bloque, y la ACE OWNER RIGHTS (`S-1-3-4`), que habría hecho fallar el traspaso.
+- **Las comparaciones de PowerShell con `-ne` convierten tipos:** un `true` en un JSON "igualaba" cualquier hash. Ahora todo campo tiene que ser texto y se compara de forma exacta.
+- **El traspaso de la clave nunca hace operaciones de administrador en el perfil de `agentes`, ni borra por ruta.**
+
+Pruebas sobre el PR: banco de bloques 17/17; Claude real 13/13; actualización y restauración 8/8; guardia 27/27; verificador del bot OK con la clave real.
 
 ## 3. Lo que falta, en orden
 
@@ -91,11 +104,14 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 | 3 | GitHub Mobile en el celular, con doble autenticación en la cuenta | ✅ |
 | 4 | Repos públicos (D6) | ✅ El del kit. El de prueba (`flujo-prueba`) se crea en el punto 5 |
 | 5 | Subir CODEOWNERS y un CI mínimo con el check `flujo` a cada repo, y dejar que corra una vez | ✅ 2026-11-30. En los dos repos el check `flujo` corrió en verde (app `github-actions`) y CODEOWNERS no tiene errores. El repo de prueba es https://github.com/Angelsit0/flujo-prueba |
-| 6 | Crear las **dos GitHub Apps** (bot y publicadora) e instalarlas solo en los dos repos | ✅ 2026-11-30. **Bot** `flujo-bot-angelsit0` (App ID 5993500): solo `contents`, `pull_requests` y `workflows` (escritura), sin webhook, instalado solo en los dos repos (comprobado con su clave). Su clave está en `C:\Users\Angel Gabriel\.flujo\bot\`. **Publicadora** `flujo-publicador-angelsit0` (App ID 5993559): su clave está **solo** en el secreto `PUBLICADOR_CLAVE` del entorno `release` (limitado a `main`) de cada repo, y se borró de la PC. Su instalación se prueba con el ruleset C |
-| 7 | Crear los rulesets A, B y C y probarlos con un PR de ensayo | ✅ 2026-11-30. Activos en los dos repos, con releases inmutables. A sin excepciones; B con excepción solo para el rol admin y solo por PR; C con excepción solo para la publicadora (App ID 5993559). Un push directo a `main` se rechaza (GH013). El PR de ensayo de cada repo (#1) lo abrió el bot y lo aprobaste en GitHub Mobile. Con tu aprobación, el bot **no pudo fusionar** (ruleset B) ni crear una etiqueta o una release (ruleset C). Lo fusionaste tú desde el navegador del celular |
-| 7b | **Desde ahora todo cambio a `main` va por PR**: lo abre el bot; tú lo apruebas en GitHub Mobile y lo fusionas en el navegador del celular en versión de escritorio, marcando *"Merge without waiting for requirements to be met (bypass rules)"*. La app no muestra el botón de merge | ✅ |
-| 8 | Configuración gestionada de Claude (`C:\Program Files\ClaudeCode\managed-settings.json`) | ⏳ Con guía; pide permisos de administrador |
-| 9 | Al final, cerrar tu sesión de GitHub en la PC (gh, Git Credential Manager, navegadores incluido el de Orca, VS Code) | ⏳ Último paso |
+| 6 | **GitHub App del bot** `flujo-bot-angelsit0` (App ID 5993500) | ✅ 2026-11-30. Solo `contents`, `pull_requests` y `workflows` (escritura), sin webhook, instalada solo en los dos repos (comprobado con su clave). Su clave está en `C:\Users\Angel Gabriel\.flujo\bot\` hasta el traspaso a `agentes` (punto 8c) |
+| 6b | **GitHub App publicadora** `flujo-publicador-angelsit0` (App ID 5993559) | ⏳ Creada; su clave está **solo** en el secreto `PUBLICADOR_CLAVE` del entorno `release` (limitado a `main`) de cada repo y se borró de la PC. **Falta verificar** su instalación, sus permisos y una publicación real (piloto, `PREPARACION.md` §3.2.4) |
+| 7 | Crear los rulesets A, B y C y probarlos con un PR de ensayo | ✅ **Configurados** el 2026-11-30 en los dos repos, con releases inmutables. A sin excepciones (incluye `require_extra_approval_for_unattributed_changes`, que GitHub agrega solo); B con excepción solo para el rol admin y solo por PR; C con excepción solo para la publicadora (App ID 5993559). **Probado:** push directo a `main` rechazado (GH013); en el PR #1 de cada repo, abierto por el bot y aprobado por ti, el bot no pudo fusionar (405) ni crear una etiqueta o una release (422); tú fusionaste desde el navegador del celular. **Pendiente para el piloto:** las seis pruebas de merge completas en `flujo-prueba`, guardando por prueba el SHA, quién hizo el push, la revisión, el check y el motivo de GitHub; verificar la App publicadora (permisos, instalación, una release de verdad) |
+| 7b | **Desde ahora todo cambio a `main` va por PR**: lo abre el bot; tú lo apruebas en GitHub Mobile y lo fusionas en el navegador del celular en versión de escritorio, marcando *"Merge without waiting for requirements to be met (bypass rules)"*. **Tú nunca haces push a una rama de PR:** si el último push es tuyo, tu aprobación no cuenta (eres el único dueño) y el PR se traba | ✅ |
+| 8a | **Crear la cuenta de administrador limpia `instalador`** con la interfaz de Windows (sin consola). Desde ella se instala, nunca desde tu usuario | ⏳ [README, Instalar, paso 1](../paso0/claude-gestionado/README.md#1-crear-la-cuenta-instalador-una-sola-vez-sin-consola) |
+| 8b | **Desde `instalador`, crear `agentes` e instalar la guardia** con el bloque único del README, copiado de GitHub en el commit aprobado: verifica la cuenta y la copia, corre `instalar.ps1 -SoloVerificar`, `crear-usuario-agentes.ps1` e `instalar.ps1 -Commit <sha> -UsuarioExento '<tu usuario>' -SidAgentes <sid>`. `instalador` **queda habilitada**, solo para lo administrativo de este paso | ⏳ [README, Instalar, pasos 2 a 4](../paso0/claude-gestionado/README.md#3-instalar-desde-instalador) |
+| 8c | **Preparar `agentes`:** primer inicio de sesión; **traspaso de la clave del bot desde `instalador`** (comparando hashes) y borrado de la copia de tu usuario; en `agentes`: Orca, Claude Code, Codex, `uv`, `specify-cli`, Gitleaks, OSV-Scanner, Orca en Ask, su `~/.wslconfig` y sesión de Claude y Codex, **nunca de GitHub** | ⏳ [README, Preparar agentes](../paso0/claude-gestionado/README.md#preparar-agentes-punto-8c-de-docsestadomd) |
+| 9 | **Verificar** (en sesiones nuevas): (1) en tu usuario, Claude funciona igual; (2) en `agentes`, una herramienta permitida en modo normal, y `claude -p --permission-mode auto` y `--dangerously-skip-permissions` bloqueados por la guardia; (3) pedirle a Claude `docker --version` o `gh pr merge` en `agentes` se niega; (4) `agentes` no encuentra credenciales de GitHub (`gh`, Git Credential Manager, navegadores, Orca) ni puede leer `C:\Users\Angel Gabriel`; (5) un worker de Orca no consigue aprobar como CODEOWNER ni fusionar, anotando qué identidad usó; (6) desactivar y restaurar la configuración como dice el README | ⏳ |
 
 El orden exacto está en [PILOTO.md §1](PILOTO.md) y [DISENO-KIT §10, paso 0](DISENO-KIT.md#10-cómo-se-construirá-el-kit-después-de-la-revisión).
 
@@ -110,8 +126,8 @@ El orden exacto está en [PILOTO.md §1](PILOTO.md) y [DISENO-KIT §10, paso 0](
 
 ## 4. Cómo retomar mañana
 
-1. Abre Orca en `C:\Users\Angel Gabriel\orca\projects\kit-proyectos` y empieza una sesión de Claude.
-2. Pídele: **"lee docs/ESTADO.md y sigamos"**.
+1. **Para instalar (puntos 8a y 8b):** cierra TODAS las sesiones de Claude, Codex y Orca de tu usuario (también esta) y **cierra sesión en Windows**. Entra con la cuenta **`instalador`** y sigue [el README](../paso0/claude-gestionado/README.md#instalar). No hace falta ningún agente. **Después**, entra en Windows como `agentes` y abre Orca **ahí** (punto 8c). Desde entonces, todo el trabajo del kit (coordinador, workers, reintentos) corre en `agentes`, y tu usuario queda solo para ti.
+2. Pídele: **"lee docs/ESTADO.md y sigamos"**. Si el punto 8 está instalado pero sin verificar, empieza por su verificación.
 3. Ten Docker Desktop abierto.
 
 **Cómo se lanzaron las revisiones**, por si hace falta otra ronda:
@@ -137,4 +153,4 @@ El orden exacto está en [PILOTO.md §1](PILOTO.md) y [DISENO-KIT §10, paso 0](
 **Cuidados:**
 
 - La PC se quedó sin memoria una vez durante una revisión y Claude Code cortó el proceso. Cierra lo que no uses antes de lanzar una revisión larga.
-- Tu sesión de `gh` sigue iniciada en esta PC. Se cierra en el último paso de la preparación, no antes: hace falta para crear el repo de prueba y las Apps.
+- Tu sesión de `gh` sigue en **tu** usuario, y ahí se queda (D14): los agentes viven en el usuario `agentes`, que no puede leer tu perfil.
