@@ -407,7 +407,7 @@ El verificador siempre se descarga **de GitHub, en el commit aprobado** (el SHA 
        try { $fs.SetLength(0); $fs.Flush() } catch { $vaciado = $false }
        $fs.Dispose(); $fs = $null
        if ($vaciado) { $limpieza = "la copia de agentes quedo VACIA en $($k): borrala a mano cuando revises" }
-       else { $limpieza = "ATENCION: NO se pudo vaciar $($k) y la clave puede seguir ahi: borrala a mano YA" }
+       else { $limpieza = "ATENCION: NO se pudo vaciar $($k) y la clave puede seguir ahi: revisa de inmediato que archivo ocupa esa ruta antes de borrarlo" }
      } elseif ($creado) {
        $limpieza = "ATENCION: se creo $($k) pero no se pudo seguir: revisalo a mano"
      }

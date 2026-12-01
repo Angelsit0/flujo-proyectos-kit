@@ -79,6 +79,18 @@ Lo que la spec del kit tiene que precisar está en [PREPARACION.md §3.1](PREPAR
 - Público en https://github.com/Angelsit0/flujo-proyectos-kit, rama `main`.
 - Antes de hacerlo público, el historial se reemplazó por un commit limpio, porque los commits viejos tenían datos personales y de proyectos externos. El historial completo quedó **solo en tu PC**, en la etiqueta local `respaldo-historial-privado-2026-11-29`. Esa etiqueta **no se sube**: `git push` sin `--tags`.
 
+### Revisión del paso 0 con Codex (30-nov): 12 rondas hasta LISTO
+
+El PR #3 (usuario `agentes`, guardia `modo`, instalador y traspaso de la clave) pasó **12 rondas** de Codex `gpt-6.2-astra` en solo lectura. Entre ronda y ronda se corrigió lo encontrado. La ronda 12, sobre `7650a57`, dio **LISTO para fusionar e instalar**. Los informes están en [revision/](revision/2026-11-30-informe-codex-paso0.md) (`…-paso0.md` y `…-paso0-ronda2.md` a `…-ronda11.md`).
+
+Lo más importante que se aprendió:
+- **La instalación se hace desde una cuenta limpia, `instalador`:** lo que se ejecuta como administrador dentro del usuario del dueño hereda su entorno (`COR_PROFILER`, perfil, configuración de Git).
+- **Analizar la sintaxis no basta, hay que ejecutar:** el banco `pruebas/probar-bloques-readme.py` corre los bloques literales del README. Así salieron a la luz el alias `h` (`Get-History`), que habría detenido el bloque, y la ACE OWNER RIGHTS (`S-1-3-4`), que habría hecho fallar el traspaso.
+- **Las comparaciones de PowerShell con `-ne` convierten tipos:** un `true` en un JSON "igualaba" cualquier hash. Ahora todo campo tiene que ser texto y se compara de forma exacta.
+- **El traspaso de la clave nunca hace operaciones de administrador en el perfil de `agentes`, ni borra por ruta.**
+
+Pruebas sobre el PR: banco de bloques 17/17; Claude real 13/13; actualización y restauración 8/8; guardia 27/27; verificador del bot OK con la clave real.
+
 ## 3. Lo que falta, en orden
 
 ### A. Preparación (paso 0), lo haces tú con guía
