@@ -47,7 +47,7 @@ if ($u) {
     if ($AceptarExistente) { throw "Pasaste -AceptarExistente pero el usuario '$nombre' no existe." }
     $clave = Read-Host -AsSecureString "Contrasena para el nuevo usuario '$nombre'"
     $u = New-LocalUser -Name $nombre -Password $clave -FullName 'Agentes (Orca)' `
-        -Description 'Orca y agentes de IA del kit flujo (usuario estandar)' -PasswordNeverExpires
+        -Description 'Orca y agentes IA kit flujo (estandar)' -PasswordNeverExpires
     Add-LocalGroupMember -Group $usuarios -Member $u
     Write-Host "Usuario '$nombre' creado."
 }
