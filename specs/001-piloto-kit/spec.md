@@ -533,10 +533,12 @@ marcadas y sus registros guardados.
   publica un digest de todo lo que evaluó (HEAD, SHA de la base, bloque del índice, campo `Spec:` y
   la etiqueta `workflows-revisados` vigente con quién la puso), `pr listo` lo recalcula y exige que
   coincida, y el check vuelve a correr cuando cambia cualquiera de esas entradas (también al poner o
-  quitar etiquetas). Las `entradas` incluyen también el digest del **contenido** de cada parte que el
-  índice enlaza, y un workflow de la base que corre al **editar o borrar** un comentario con
-  encabezado `flujo:` vuelve a correr el check del HEAD de ese PR: si una parte desaparece o cambia
-  después del verde, el check falla y el merge queda bloqueado aunque el PR ya estuviera listo. `pr listo` y el inicio de un intento se
+  quitar etiquetas). Al marcar un intento `completo`, el bot escribe en el índice el **digest
+  esperado de cada parte**; el check recupera cada parte y la compara con ese digest, y un workflow
+  de la base vuelve a correr el check del HEAD ante **toda** edición o eliminación de un comentario
+  en el PR: si una parte desaparece o cambia después del verde (aunque conserve encabezado y
+  veredicto, o pierda el encabezado), el check falla y el merge queda bloqueado aunque el PR ya
+  estuviera listo, hasta que se publique un intento nuevo. `pr listo` y el inicio de un intento se
   serializan, y el inicio de un intento deja una **marca duradera** (fuera del worktree, en el
   perfil de `agentes`) **antes** de pasar el PR a borrador, que `pr listo` comprueba bajo el mismo
   candado y que solo se retira cuando el intento queda reconciliado con GitHub (índice `completo`
@@ -735,9 +737,9 @@ marcadas y sus registros guardados.
   fusiona T061), `flujo pr listo` no saca de borrador los PR del kit: los pasa a "listo para
   revisar" el **dueño**, después de ver en el PR el informe del revisor para el HEAD y **la evidencia
   que ese informe cita** (identificador, digest y procedencia: `arranque` hasta T057, `ejecutor`
-  desde T057), y de comprobar en el índice que esa evidencia es el **último intento** de
-  verificación del HEAD, que terminó en verde, y que no hay ningún intento pendiente (PILOTO.md §0,
-  paso 9). El PR de andamiaje (fase 1, que crea `arranque.yml`) no tiene juez en su base: lo
+  desde T057), y de comprobar en el índice que el informe es el **último intento de revisión** del
+  HEAD con veredicto admisible, que la evidencia que cita es el **último intento de verificación**
+  del HEAD, en verde, y que no hay ningún intento pendiente (PILOTO.md §0, paso 9). El PR de andamiaje (fase 1, que crea `arranque.yml`) no tiene juez en su base: lo
   juzgan la revisión y el dueño, como prevé la excepción de arranque y el revisor se
   lanza a mano con el procedimiento endurecido de PILOTO.md §0 (detector antes de enviar, identidad
   `agentes`, `--ignore-user-config` y política de aprobaciones explícita); cada PR del kit lo abre el

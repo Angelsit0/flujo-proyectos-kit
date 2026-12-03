@@ -218,8 +218,10 @@ PR B (registro operativo, después de instalar):
   script del repo y un commit con un hook marcador: rechazados antes de arrancar o el hook no
   corre); registro en `docs/piloto/canarios-revisor-<fecha>.md`
 - [ ] T043 [US2] Primera revisión real con `flujo revisar` sobre un PR del kit; en ese PR, ensayar el
-  paso 9 de PILOTO.md §0 (dueño, antes de T061) con dos verificaciones del mismo SHA y una sola
-  revisión: el dueño detecta que el informe no cita el último intento y no pasa el PR a "listo"
+  paso 9 de PILOTO.md §0 (dueño, antes de T061) en dos casos: dos verificaciones del mismo SHA y una
+  sola revisión (el informe no cita la última verificación), y una verificación verde con dos
+  revisiones opuestas (`listo` primero, `no-listo` después); en los dos, el dueño no pasa el PR a
+  "listo" y el PR sigue en borrador
 
 **Checkpoint (H1)**: guardias probadas y revisión real lanzada por `flujo`.
 
@@ -306,7 +308,8 @@ PR A (componente):
   configuración que toca una sección de producción sin rojo (rechazado), y un historial con un
   commit de producción sin rojo, otro que lo deshace y un cambio documental que queda (diff final
   solo documental: rechazado por el commit de producción sin su par); parte enlazada que no se
-  recupera o cuyo contenido cambió (rechazado); intento `pendiente`;
+  recupera, cuyo contenido no coincide con su digest esperado del índice (por ejemplo, una revisión
+  válida a la que solo se le cambió el texto de un hallazgo) o que perdió su encabezado (rechazado); intento `pendiente`;
   `entradas=` en la salida, distinto si cambia el HEAD, la base, el índice, `Spec:` o la etiqueta; partes completas; solo comentarios del bot; `no-listo` en spec,
   código y rápido por separado; verde viejo seguido de rojo o `no-corrio`; carril rápido con ruta
   excluida; workflows sin la etiqueta del dueño; lista de archivos truncada; reglas de FLUJO.md
@@ -317,7 +320,8 @@ PR A (componente):
 - [ ] T060 [US4] Test de forma de `.github/workflows/flujo.yml` (`pull_request_target` con sus tipos,
   checkout solo de la base, permisos de lectura, acciones por SHA, sin consumir el CI) y de
   `.github/workflows/flujo-comentarios.yml` (`issue_comment` `edited`/`deleted`, solo `actions:
-  write`, vuelve a correr el check del HEAD si el comentario lleva encabezado `flujo:`), según lo
+  write`, vuelve a correr el check del HEAD ante toda edición o eliminación de un comentario en un
+  PR, sin filtrar por contenido), según lo
   aprendido en T016, en `tests/golden/test_workflow_flujo.py`
 - [ ] T061 [US4] `.github/workflows/flujo.yml` y `.github/workflows/flujo-comentarios.yml`
 - [ ] T062 [US4] Test: `flujo rapido` (preguntas pendientes, declaración publicada solo con todas las
@@ -329,8 +333,8 @@ PR B (despliegue y registro operativo):
 
 - [ ] T064 [US4] (dueño) Reinstalar la parte protegida con `rapido.py` (el intermediario empieza a
   aceptar el carril rápido); activar en el ruleset A de los dos repos "rama actualizada antes de
-  fusionar" (FR-034c); y **desplegar en `flujo-prueba`**, con un PR del bot, el juez (workflow
-  `flujo` y su lógica al SHA de T061) y un **proyecto Python mínimo** con `pyproject.toml`,
+  fusionar" (FR-034c); y **desplegar en `flujo-prueba`**, con un PR del bot, el juez (los workflows
+  `flujo.yml` y `flujo-comentarios.yml` y su lógica, al SHA de T061) y un **proyecto Python mínimo** con `pyproject.toml`,
   `uv.lock` y un test cuyo resultado se controla, para que el ejecutor tenga qué verificar.
   Registrar el SHA fusionado de esa base
 - [ ] T065 [US4] (dueño) Pruebas de merge en `flujo-prueba` sobre esa base (1, 2, 3, 4, 4b con
@@ -347,8 +351,9 @@ PR B (despliegue y registro operativo):
   reinicio de la CLI y `pr listo` → el PR sigue en borrador; partiendo de un PR verde y aprobado,
   **cambiar solo `Spec:`** y, en otro caso, **quitar solo la etiqueta** `workflows-revisados` → `pr
   listo` lo rechaza y GitHub bloquea el merge hasta que el check vuelva a correr; con un PR verde y
-  ya listo, **borrar una parte** de la evidencia sin tocar el índice → el check vuelve a correr y
-  GitHub bloquea el merge; **un rápido de texto** de punta a punta,
+  ya listo, **borrar una parte** de la evidencia sin tocar el índice, y en otro caso **editar una
+  parte quitándole el encabezado** `flujo:`, y en otro **cambiar solo el texto de un hallazgo** de
+  una revisión válida → el check vuelve a correr y GitHub bloquea el merge hasta un intento nuevo; **un rápido de texto** de punta a punta,
   sin par TDD, con las dos salidas de humo en la evidencia → se fusiona; **un fallo aislado por paso** (lint, tipos, lock, OSV y humo sobre PR reales;
   Gitleaks con un candidato **local** y un marcador sintético contra el servicio instalado, porque el
   detector frena ese push) con el resto en verde → evidencia roja, y el merge realmente bloqueado
@@ -381,7 +386,7 @@ PR B (despliegue y registro operativo):
 **Goal**: FR-040 a FR-045 y FR-036. **Independent Test**: quickstart V5.
 
 - [ ] T072 [US5] Test de forma: *golden files* de la plantilla base y del perfil CLI, con el juez
-  (`flujo.yml` y su lógica) idéntico al del kit y `release.yml` con construcción sin credencial,
+  (`flujo.yml`, `flujo-comentarios.yml` y la lógica que invocan) idéntico al del kit y `release.yml` con construcción sin credencial,
   publicación con la publicadora y tag sobre el SHA aprobado, en `tests/golden/test_plantilla.py`
 - [ ] T073 [US5] `plantilla/base/` y `plantilla/perfiles/cli/`
 - [ ] T074 [US5] Test: `nuevo` y `manifiesto` (pasos idempotentes, `--reanudar`, corte entre los
@@ -394,8 +399,10 @@ PR B (despliegue y registro operativo):
   activa, tamaño de `AGENTS.md`, hooks de Codex confiados, "sin verificar"), en
   `tests/unit/test_doctor.py`
 - [ ] T077 [US5] Esas comprobaciones en `cli/flujo/doctor.py`
-- [ ] T078 [US5] (canario) `flujo nuevo prueba --perfil cli` → canarios de las guardias **en ese
-  proyecto real** (con su registro local alterado) → `doctor` en verde → primer PR del bot en
+- [ ] T078 [US5] (canario) `flujo nuevo prueba --perfil cli` → comprobar que la carpeta generada
+  contiene `flujo.yml`, `flujo-comentarios.yml` y la lógica aprobada que invocan (no heredados de
+  `flujo-prueba`) → canarios de las guardias **en ese proyecto real** (con su registro local
+  alterado) → `doctor` en verde → primer PR del bot en
   `flujo-prueba` con el check `flujo` y el CI en verde, cronometrado según SC-006
 - [ ] T079 [US5] (dueño) Publicadora: permisos, instalación, una release real desde `release.yml`; y,
   por separado para el bot y la publicadora, qué pueden hacer sobre una etiqueta preexistente sin

@@ -24,7 +24,10 @@ configuración gestionada), R3, R4, R6 (carril rápido y release en el intermedi
 y mensaje de la aserción), R8 (detector antes del push, ciclo de intentos), R9 (CI, intento
 pendiente, spec atada a la base) y R13 (procedimiento manual endurecido). La ronda 3 (`NO LISTO`,
 7 bloqueantes) llevó al CI informativo, la rama actualizada, `specs/**` reservado, la adyacencia en
-los dos sentidos y Git sin hooks. La ronda 8 (`NO LISTO`, 5 bloqueantes) llevó el detector de
+los dos sentidos y Git sin hooks. La ronda 9 (`NO LISTO`, 3 bloqueantes, sobre el HEAD del PR #8)
+agregó el digest esperado de cada parte en el índice, la reevaluación ante toda edición o
+eliminación de comentarios y el último intento de revisión en el cotejo del dueño. La ronda 8
+(`NO LISTO`, 5 bloqueantes) llevó el detector de
 título y cuerpo al procedimiento manual, metió el contenido de las partes en `entradas` con un
 workflow para comentarios editados o borrados, fijó el último intento en la revisión del dueño,
 decidió el TDD de los rápidos del kit por commit y ordenó el cierre de la puerta (commit, borrador
@@ -295,10 +298,11 @@ evidencia del arranque).
   evaluó (HEAD, base, índice, campo `Spec:` y la etiqueta `workflows-revisados` con quién la puso) y
   vuelve a correr cuando cambia cualquiera de ellas (incluidos `labeled`/`unlabeled`); `pr listo`
   relee el índice, rechaza un intento pendiente y exige que el último check terminado esté en verde
-  para **ese** digest, recalculado. Las `entradas` incluyen el digest del contenido de cada parte
-  enlazada, y un workflow de la base sobre `issue_comment` (`edited`, `deleted`; solo `actions:
-  write`) vuelve a correr el check del HEAD si se edita o borra un comentario `flujo:` (ronda 8,
-  hallazgo 2); comparte un candado local con el inicio de un intento.
+  para **ese** digest, recalculado. El índice guarda el **digest esperado de cada parte** al marcar
+  el intento `completo`, el check compara cada parte recuperada con él, y un workflow de la base
+  sobre `issue_comment` (`edited`, `deleted`; solo `actions: write`) vuelve a correr el check del
+  HEAD ante **toda** edición o eliminación de un comentario en el PR, sin filtrar por contenido
+  (rondas 8 y 9); comparte un candado local con el inicio de un intento.
   Se prueba invocando `pr listo` entre el registro del pendiente y el recálculo (T065). El inicio de
   un intento deja una **marca duradera** en el perfil de `agentes` antes de pasar a borrador, y `pr
   listo` la respeta hasta que el intento se reconcilia con GitHub (ronda 6, hallazgo 2): un corte
@@ -383,8 +387,9 @@ evidencia del arranque).
   artefacto de Actions, digest = SHA-256 del artefacto). En la fase 1 (sin tests) el código 5 es
   esperado. Durante el arranque, el check provisional no publica el digest de `entradas`, así que el
   dueño pasa los PR a "listo para revisar" con el informe del HEAD y la evidencia que cita a la
-  vista, después de comprobar en el índice que es el último intento, en verde, sin pendientes
-  (PILOTO.md §0, paso 9; ronda 8, hallazgo 3); desde que se fusiona T061, lo hace `flujo pr listo`
+  vista, después de comprobar en el índice que el informe es el último intento de revisión (con
+  veredicto admisible) y la evidencia que cita es el último intento de verificación, en verde, sin
+  pendientes (PILOTO.md §0, paso 9; rondas 8 y 9); desde que se fusiona T061, lo hace `flujo pr listo`
   (ronda 6, hallazgo 7). El PR de andamiaje (fase 1) no tiene juez de arranque en su base: lo
   juzgan la revisión y el dueño. Cada PR del kit lo abre el bot
   en borrador antes de publicar evidencia e informe.

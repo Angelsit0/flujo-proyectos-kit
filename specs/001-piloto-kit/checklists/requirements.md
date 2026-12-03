@@ -91,4 +91,10 @@
     FR-034b, FR-052a, el supuesto de arranque, PILOTO.md §0 (pasos 7 a 9), research, contratos,
     tareas (T005, T043, T058, T060, T061, T065) y ESTADO.md. Desde la ronda 9, la revisión es sobre
     el HEAD del PR en borrador.
-12. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
+12. **Ronda 9 de Codex (2026-12-03, `NO LISTO`, sobre el HEAD `9e1b95f` del PR #8)**: los
+    pendientes de la ronda 8 resueltos salvo uno en parte; 3 bloqueantes (edición que quita el
+    encabezado, texto de una revisión cambiado sin digest esperado, informe favorable anterior a
+    otra revisión durante el arranque) y 1 importante (los dos workflows del juez en el proyecto
+    generado). Corregidos con FR-034b, el supuesto de arranque, PILOTO.md §0 paso 9, research,
+    contrato del check y tareas (T043, T058, T060, T064, T065, T072, T078).
+13. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.

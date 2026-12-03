@@ -43,7 +43,10 @@ código, como datos. Antes de publicar, el contenido pasa el detector de secreto
 - Campo `Spec: specs/NNN-… @ <tree>` en los PR de código (FR-034a, FR-022a): ruta e identificador
   Git de la carpeta de la spec en `main`. Lo escribe `flujo pr abrir --spec`.
 - Índice entre `<!-- flujo:indice -->` y `<!-- /flujo:indice -->`: tabla SHA → tipo → papel →
-  intento → estado (`pendiente` | `completo`) → enlaces a sus partes. Editarlo dispara el evento
+  intento → estado (`pendiente` | `completo`) → enlaces a sus partes → **SHA-256 esperado de cada
+  parte**, que el bot escribe al marcar el intento `completo`. El check recupera cada parte y la
+  compara con su digest esperado: una parte editada (aunque conserve encabezado y veredicto) o
+  ausente hace fallar el check hasta que se publique un intento nuevo. Editarlo dispara el evento
   `edited`, que vuelve a correr el check.
 - **Ciclo de un intento** (FR-034b), bajo un candado local: (0) escribe la **marca duradera** del
   intento en el perfil de `agentes`; (1) el bot pasa el PR a borrador; (2) agrega al índice el
@@ -54,8 +57,9 @@ código, como datos. Antes de publicar, el contenido pasa el detector de secreto
 - **Durante el arranque** (hasta que se fusiona T061, cuando el check real publica `entradas=`),
   `pr listo` no saca de borrador los PR del kit: lo hace el dueño, con el informe del revisor del
   HEAD y la evidencia que ese informe cita (identificador, digest, procedencia) a la vista, después
-  de comprobar en el índice que esa evidencia es el **último intento** del HEAD, en verde, y que no
-  hay pendientes (PILOTO.md §0, paso 9).
+  de comprobar en el índice que el informe es el **último intento de revisión** del HEAD, con
+  veredicto admisible, y que la evidencia que cita es el **último intento de verificación** del
+  HEAD, en verde, sin pendientes (PILOTO.md §0, paso 9).
 - Los PR se abren como **borrador** y solo `flujo pr listo` los pasa a "listo para revisar", con el
   check en verde. GitHub no permite fusionar un borrador.
 
@@ -100,9 +104,10 @@ conjunto incompleto → el check falla.
   no se recupera hace fallar el check), campo `Spec:` y, si existe, la etiqueta
   `workflows-revisados` con el actor que la puso.
 - **Comentarios editados o borrados**: un workflow de la base (`issue_comment`, tipos `edited` y
-  `deleted`, permiso `actions: write` y nada más) detecta un comentario con encabezado `flujo:` en
-  un PR y vuelve a correr la última ejecución del check `flujo` de su HEAD, que recalcula con las
-  partes que quedan.
+  `deleted`, permiso `actions: write` y nada más) vuelve a correr la última ejecución del check
+  `flujo` del HEAD ante **toda** edición o eliminación de un comentario en un PR, sin filtrar por su
+  contenido (una edición que quita el encabezado `flujo:` también cuenta). El check recalcula con
+  las partes que quedan y sus digests.
   `flujo pr listo` recalcula ese digest y solo saca el PR de borrador si el último check terminado
   está en verde **y** su `entradas` coincide, no hay ningún intento `pendiente` y no queda ninguna
   marca duradera de intento para ese PR (FR-034b).
