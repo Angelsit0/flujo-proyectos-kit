@@ -44,7 +44,7 @@ código, como datos. Antes de publicar, el contenido pasa el detector de secreto
 - Campo `Spec: specs/NNN-… @ <tree>` en los PR de código (FR-034a, FR-022a): ruta e identificador
   Git de la carpeta de la spec en `main`. Lo escribe `flujo pr abrir --spec`.
 - Índice entre `<!-- flujo:indice -->` y `<!-- /flujo:indice -->`: tabla SHA → tipo → papel →
-  intento → estado (`pendiente` | `completo`) → enlaces a sus partes → **SHA-256 esperado de cada
+  intento → estado (`pendiente` | `completo` | `descartado`; un último intento `descartado` exige otro `completo`) → enlaces a sus partes → **SHA-256 esperado de cada
   parte**, que el bot escribe al marcar el intento `completo`. El check recupera cada parte y la
   compara con su digest esperado: una parte editada (aunque conserve encabezado y veredicto) o
   ausente hace fallar el check hasta que se publique un intento nuevo. Editarlo dispara el evento

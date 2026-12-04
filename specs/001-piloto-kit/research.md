@@ -234,12 +234,15 @@ evidencia del arranque).
   - en el SHA del `test:`, pytest con `--junitxml` sale con 1 y cada *node id* declarado aparece como
     `failure` (falla en el cuerpo, no `error` de preparación) con el tipo declarado **y** el
     fragmento en su mensaje; una falla en otra aserción del mismo test no lo contiene y rechaza;
-  - **punto de la aserción** (ronda 12, hallazgo 4): `Flujo-Falla:` declara además dónde está la
+  - **punto de la aserción** (ronda 12, hallazgo 4; para `AssertionError`, porque
+    `ImportError`/`AttributeError` se rigen por la regla del nombre nuevo de arriba y solo exigen que
+    la línea declarada esté en el traceback): `Flujo-Falla:` declara además dónde está la
     aserción de comportamiento (`<tipo>: <fragmento> @ <archivo>:<línea>`, en el SHA del `test:`), y
-    el juez exige que el último marco del traceback de la falla dentro de los archivos de test (del
-    texto de `failure` del JUnit, con `--tb=long`) sea **ese archivo y esa línea**. Si el traceback
-    no permite ubicarla, o la falla ocurrió en otra línea aunque tipo y fragmento coincidan (por
-    ejemplo, una comprobación previa con el mismo mensaje), rechaza;
+    el juez exige que el **último marco de todo el traceback** (donde se lanzó la excepción; texto de
+    `failure` del JUnit, con `--tb=long`) sea **ese archivo y esa línea**. Si el traceback no permite
+    ubicarla, si la falla ocurrió en otra línea aunque tipo y fragmento coincidan, o si la excepción
+    se lanzó más adentro (una función de producción llamada desde la línea declarada que lanza su
+    propio `AssertionError`), rechaza (rondas 12 y 13);
   - **nombre nuevo** (ronda 10, hallazgo 3): si el tipo declarado es `ImportError` (o
     `ModuleNotFoundError`) o `AttributeError`, el `test:` lleva además el trailer
     `Flujo-Nombre-Nuevo: <modulo>[:<atributo>]`, y el juez exige, por análisis estático con `ast`
@@ -288,7 +291,7 @@ evidencia del arranque).
 
 - **Decisión**: workflow con `pull_request_target` (`opened`, `synchronize`, `reopened`, `edited`,
   `ready_for_review`, `labeled`, `unlabeled`), que corre la definición de la **rama base**, hace checkout solo de la base y
-  lee el PR como datos por la API; nunca ejecuta el PR. Permisos de lectura. Reglas en
+  lee el PR como datos por la API; nunca ejecuta el PR. Permisos de lectura más `statuses: write` solo para `flujo-vigente`. Reglas en
   `contracts/pr-y-check.md`: tipo por la rama (`NNN-nombre` = spec), conjunto vigente por papel
   (último intento, partes completas, HEAD exacto), veredictos admisibles en los tres carriles,
   campo `Spec:` contra la base, carril rápido reclasificado con la lógica de la base y workflows
@@ -326,7 +329,7 @@ evidencia del arranque).
   relee el índice, rechaza un intento pendiente y exige que el último check terminado esté en verde
   para **ese** digest, recalculado. El índice guarda el **digest esperado de cada parte** al marcar
   el intento `completo`, el check compara cada parte recuperada con él, y un workflow de la base
-  sobre `issue_comment` (`edited`, `deleted`; solo `actions: write`) vuelve a correr el check del
+  sobre `issue_comment` (`edited`, `deleted`; `actions: write` y `statuses: write`) vuelve a correr el check del
   HEAD ante **toda** edición o eliminación de un comentario en el PR, sin filtrar por contenido
   (rondas 8 y 9). Una edición que llega con el check ya corriendo no se pierde (ronda 10, hallazgo
   1, y ronda 11, hallazgos 2 y 5): el primer paso del workflow pone en `pending` el estado de commit

@@ -36,6 +36,8 @@ El piloto es la parte del kit que se construye y se usa **primero**. Demuestra q
 
   Se ensaya con material sintético antes de usarlo de verdad (tarea T005 del piloto).
 
+  **Regla de corte de toda revisión** (decisión del dueño, 2026-12-04): un hallazgo es **bloqueante** solo si el piloto haría mal algo que **cambia lo que demuestra** y ninguna de sus pruebas o mediciones (canarios, T016, pruebas de merge, quickstart) lo detectaría. **No** bloquea lo que depende de alterar comentarios, índice o descripción del bot (riesgo aceptado en v0.1: el bot es falsificable), ni lo que una tarea del piloto mide antes de construir encima, con un camino alternativo si falla. Esos van como riesgo aceptado o como medición, nunca como un mecanismo nuevo. Si dos rondas seguidas no bajan los bloqueantes, se para y decide el dueño.
+
 - **Usar el kit** (cada proyecto): con el kit instalado, `flujo` hace las comprobaciones y lanza al revisor.
 
 ## 1. Preparación (una vez, en este orden)

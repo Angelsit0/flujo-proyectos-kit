@@ -73,7 +73,8 @@ registro operativo contra ese SHA.
   falla en `modulo_b.procesar` y el verde arregla esa consulta e introduce el declarado → rechazo, y
   un `'<Clase>' object has no attribute` → rechazo (condición del nombre nuevo de research R7, la
   misma que el ejecutor); dos aserciones del mismo test con idéntico tipo y mensaje y la falla en la
-  anterior a la línea declarada en `Flujo-Falla:` → rechazo (punto de la aserción de R7); un test que imprime un
+  anterior a la línea declarada en `Flujo-Falla:` → rechazo, y un `AssertionError` lanzado dentro de
+  una función de producción llamada desde la línea declarada → rechazo (punto de la aserción de R7); un test que imprime un
   marcador sintético → el marcador no aparece en el log, el resumen ni el artefacto; un PR que
   **cambia `arranque.yml` o su lógica** para aceptar el test omitido → el artefacto que recibe el
   revisor trae el rechazo de la versión de la base
@@ -290,7 +291,10 @@ PR A (componente):
   excepción originada en el no declarado y un verde que introduce el declarado (rechazado);
   `AttributeError` sobre una instancia o una clase (rechazado); dos aserciones del mismo *node id*
   con idéntico tipo y mensaje, con la falla en la **anterior** a la línea declarada (rechazado) y en
-  la declarada (aceptado); `Flujo-Falla:` sin `@ <archivo>:<línea>` (rechazado); control positivo: el rojo declara un módulo y,
+  la declarada (aceptado); `Flujo-Falla:` sin `@ <archivo>:<línea>` (rechazado); una función de
+  producción llamada en la línea declarada que lanza su propio `AssertionError` con el mismo mensaje
+  (rechazado) y, como control, la misma función que retorna y falla la comparación (aceptado);
+  control positivo: el rojo declara un módulo y,
   aparte, un atributo nuevos y el `feat:` los introduce (aceptado); `refactor:` que cambia tests →
   aviso), en `tests/e2e/tdd/`
 - [ ] T048 [US3] `ejecutor/dentro/` (análisis TDD del historial y pasos de verificación)
@@ -377,7 +381,7 @@ PR A (componente):
   check, y de la regla de un HEAD por PR, según lo aprendido en T016, en
   `tests/golden/test_workflow_flujo.py`
 - [ ] T061 [US4] `.github/workflows/flujo.yml` y `.github/workflows/flujo-comentarios.yml`
-- [ ] T062 [US4] Test: `flujo rapido` (preguntas pendientes, declaración publicada solo con todas las
+- [ ] T062 [US4] Test: `flujo rapido` (preguntas pendientes; antes de publicar la declaración, PR en borrador e intento `rapido` `pendiente` en el índice, y un corte entre ambos pasos deja el PR en borrador; declaración publicada solo con todas las
   respuestas y los campos que aporta el coordinador para su tipo, ligada a repo, `base_sha` y SHA) y el registro de pruebas de merge (superficies de la 4b)
   con la API simulada, en `tests/unit/test_rapido_y_merge.py`
 - [ ] T063 [US4] `flujo rapido` y `cli/flujo/pruebas_merge.py` (`flujo pruebas-merge`); mientras no
@@ -401,7 +405,9 @@ PR B (despliegue y registro operativo):
   `specs/` contra el servicio instalado → rechazado antes de ejecutar y bloqueado en GitHub; **la
   misma ruta admisible** con respuestas que permiten el carril rápido, con una que exige spec y sin
   respuestas; **dos rápidos del mismo tipo** e idénticas respuestas, uno con la evidencia de su tipo y
-  otro sin ella → el segundo bloqueado; **segunda verificación** verde del mismo SHA sin revisión
+  otro sin ella → el segundo bloqueado; **declaración rápida sobre un PR de código ya verde y
+  aprobado**, con un corte entre el registro del intento y la publicación → el PR queda en borrador y
+  GitHub no fusiona hasta verificar y revisar el carril vigente; **segunda verificación** verde del mismo SHA sin revisión
   nueva → bloqueado; **`pr listo` entre el registro de un intento pendiente y el recálculo** → el PR
   sigue en borrador; **corte justo después de pasar a borrador**, antes de registrar el pendiente,
   reinicio de la CLI y `pr listo` → el PR sigue en borrador; partiendo de un PR verde y aprobado,

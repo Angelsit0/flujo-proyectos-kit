@@ -118,4 +118,8 @@
     "dos controles" en las guías). Corregidos con FR-034b, PILOTO.md §0 pasos 6 y 9, la constitución
     II, research (R7, R9), contratos (CLI y check), DISENO-KIT §8.3, PREPARACION §3.1 y tareas (T004,
     T016, T043, T047, T060, T064, T065).
-16. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
+16. **Ronda 13 de Codex (2026-12-04, `NO LISTO`, sobre `2cf9dc6`)**: 4 bloqueantes y 1 menor. Por
+    decisión del dueño se corrigieron el carril rápido como intento, el origen del `AssertionError` y
+    el menor; el índice alterado y la ventana de `flujo-vigente` quedan como riesgo aceptado y
+    medición de T016. Desde aquí rige la regla de corte de PILOTO.md §0.
+17. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
