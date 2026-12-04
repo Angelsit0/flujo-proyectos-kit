@@ -23,9 +23,11 @@ contra el agente, GitHub y el motor reales (research R1 a R14).
 por digest. PowerShell 5.1 solo para los scripts de instalación que corre `instalador`.
 
 **Primary Dependencies**: biblioteca estándar en guardias e intermediario (con `ctypes` para la API
-de Windows); `pyjwt[crypto]` en la CLI (firma de la GitHub App). Herramientas externas fijadas en
-`herramientas.lock`: Spec Kit 1.4.4, Codex CLI 0.172.0, Claude Code 2.1.333, Gitleaks 8.30.1,
-OSV-Scanner 2.7.1, `uv`; acciones de GitHub fijadas por SHA.
+de Windows); `pyjwt[crypto]` en la CLI (firma de la GitHub App). Herramientas externas: **ya
+fijadas** en `herramientas.lock`, Spec Kit 1.4.4, Gitleaks 8.30.1 y OSV-Scanner 2.7.1; **observadas
+y por fijar en T003**, Codex CLI 0.172.0, Claude Code (2.1.336 en `agentes` el 2026-12-04, se
+actualiza solo) y `uv` 0.13.10; la imagen del ejecutor, por el digest de su base en T046; acciones de
+GitHub fijadas por SHA.
 
 **Storage**: archivos. Instalación protegida en `C:\Program Files\flujo\`;
 `.flujo/manifiesto.json` (versionado), `.flujo/estado.json` y

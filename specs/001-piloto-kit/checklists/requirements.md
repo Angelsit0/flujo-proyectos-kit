@@ -97,4 +97,11 @@
     otra revisión durante el arranque) y 1 importante (los dos workflows del juez en el proyecto
     generado). Corregidos con FR-034b, el supuesto de arranque, PILOTO.md §0 paso 9, research,
     contrato del check y tareas (T043, T058, T060, T064, T065, T072, T078).
-13. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
+13. **Ronda 10 de Codex (2026-12-04, `NO LISTO`, sobre el HEAD `acf31ef` del PR #8)**: los
+    pendientes de la ronda 9 resueltos; 3 bloqueantes (edición durante un recálculo del check,
+    informe alterado durante el arranque, `ImportError`/`AttributeError` sobre un nombre existente)
+    y 2 importantes (paso 9 por papel, versiones observadas frente a fijadas). Corregidos con
+    FR-034b, los supuestos de arranque y versiones, PILOTO.md §0 paso 9, la constitución II y las
+    versiones fijadas, research (R7, R9, R13), contratos (CLI y check), plan y tareas (T003, T004,
+    T014, T015, T043, T045, T046, T047, T056, T060, T065).
+14. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.

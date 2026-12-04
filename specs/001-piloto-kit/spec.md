@@ -538,7 +538,10 @@ marcadas y sus registros guardados.
   de la base vuelve a correr el check del HEAD ante **toda** edición o eliminación de un comentario
   en el PR: si una parte desaparece o cambia después del verde (aunque conserve encabezado y
   veredicto, o pierda el encabezado), el check falla y el merge queda bloqueado aunque el PR ya
-  estuviera listo, hasta que se publique un intento nuevo. `pr listo` y el inicio de un intento se
+  estuviera listo, hasta que se publique un intento nuevo. Esa reevaluación queda **pendiente hasta
+  que la cumpla una ejecución del check que leyó las partes después de la edición**: si el check
+  está corriendo cuando llega la edición, el workflow espera a que termine y lo vuelve a correr, y si
+  no puede confirmarlo termina en fallo visible en el PR. `pr listo` y el inicio de un intento se
   serializan, y el inicio de un intento deja una **marca duradera** (fuera del worktree, en el
   perfil de `agentes`) **antes** de pasar el PR a borrador, que `pr listo` comprueba bajo el mismo
   candado y que solo se retira cuando el intento queda reconciliado con GitHub (índice `completo`
@@ -735,11 +738,13 @@ marcadas y sus registros guardados.
   los tests del candidato dentro de un contenedor sin red ni credenciales en el runner (para que no
   pueda tocar esa lógica) y no publica nada crudo. Mientras el check real no exista (hasta que se
   fusiona T061), `flujo pr listo` no saca de borrador los PR del kit: los pasa a "listo para
-  revisar" el **dueño**, después de ver en el PR el informe del revisor para el HEAD y **la evidencia
-  que ese informe cita** (identificador, digest y procedencia: `arranque` hasta T057, `ejecutor`
-  desde T057), y de comprobar en el índice que el informe es el **último intento de revisión** del
-  HEAD con veredicto admisible, que la evidencia que cita es el **último intento de verificación**
-  del HEAD, en verde, y que no hay ningún intento pendiente (PILOTO.md §0, paso 9). El PR de andamiaje (fase 1, que crea `arranque.yml`) no tiene juez en su base: lo
+  revisar" el **dueño**, con la regla por papel de PILOTO.md §0, paso 9: en todo PR, el informe
+  es el **último intento de revisión** del HEAD, con veredicto admisible, sin intentos pendientes, e
+  **íntegro** según un cotejo publicado en el PR (los bytes de cada parte contra su digest esperado
+  del índice, posterior a la última edición de comentarios); en un PR de **spec** no se pide
+  verificación; en un PR de **código**, además, la evidencia que cita el informe (identificador,
+  digest y procedencia: `arranque` hasta T057, `ejecutor` desde T057) es el **último intento de
+  verificación** del HEAD, en verde e íntegra. El PR de andamiaje (fase 1, que crea `arranque.yml`) no tiene juez en su base: lo
   juzgan la revisión y el dueño, como prevé la excepción de arranque y el revisor se
   lanza a mano con el procedimiento endurecido de PILOTO.md §0 (detector antes de enviar, identidad
   `agentes`, `--ignore-user-config` y política de aprobaciones explícita); cada PR del kit lo abre el
@@ -757,9 +762,15 @@ marcadas y sus registros guardados.
   aparte trae el registro operativo (canarios) contra ese mismo SHA.
 - **Repos**: el kit en `Angelsit0/flujo-proyectos-kit` y el proyecto de prueba en
   `Angelsit0/flujo-prueba`, ambos públicos (D6).
-- **Versiones**: Spec Kit v1.4.4, Codex CLI 0.172.0, Claude Code 2.1.333 en `agentes`, Gitleaks
-  8.30.1 y OSV-Scanner 2.7.1, según `herramientas.lock` y ESTADO.md. Un cambio de versión repite
-  los canarios afectados.
+- **Versiones**: **ya fijadas** en `herramientas.lock` (fuente, versión, hash, revisor): Spec Kit
+  v1.4.4, Gitleaks 8.30.1 y OSV-Scanner 2.7.1. **Solo observadas** (ESTADO.md), todavía sin entrada
+  en el lock: Codex CLI 0.172.0, `uv` 0.13.10 y Claude Code en `agentes`, que se actualiza solo (la
+  guardia `modo` se probó con 2.1.332, el punto 9 con 2.1.333, y el 2026-12-04 ya estaba en
+  2.1.336). T003 las fija, con cómo se impide la actualización automática de Claude Code en
+  `agentes`; T046 fija en el lock el digest de la base de la imagen del ejecutor y T056 anota en
+  ESTADO.md el ID de la imagen construida. Hasta que una herramienta
+  esté en el lock, sus canarios registran la versión observada, y un cambio de versión repite los
+  canarios afectados.
 - **Instalaciones protegidas**: las guardias con su intérprete en `C:\Program Files\flujo\`, la
   cuenta `ejecutor` y el servicio intermediario se instalan desde la cuenta limpia `instalador`, como
   la guardia `modo` (nunca desde el usuario del dueño ni desde `agentes`). Cada cambio en las

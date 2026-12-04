@@ -26,7 +26,10 @@ pendiente, spec atada a la base) y R13 (procedimiento manual endurecido). La ron
 7 bloqueantes) llevó al CI informativo, la rama actualizada, `specs/**` reservado, la adyacencia en
 los dos sentidos y Git sin hooks. La ronda 9 (`NO LISTO`, 3 bloqueantes, sobre el HEAD del PR #8)
 agregó el digest esperado de cada parte en el índice, la reevaluación ante toda edición o
-eliminación de comentarios y el último intento de revisión en el cotejo del dueño. La ronda 8
+eliminación de comentarios y el último intento de revisión en el cotejo del dueño. La ronda 10
+(`NO LISTO`, 3 bloqueantes, sobre `acf31ef`) agregó la reevaluación que no se pierde durante un
+recálculo, el cotejo de integridad publicado (`flujo:cotejo`) y la regla por papel del paso 9, la
+condición del nombre nuevo en R7 y la distinción entre versiones fijadas y observadas. La ronda 8
 (`NO LISTO`, 5 bloqueantes) llevó el detector de
 título y cuerpo al procedimiento manual, metió el contenido de las partes en `entradas` con un
 workflow para comentarios editados o borrados, fijó el último intento en la revisión del dueño,
@@ -228,6 +231,16 @@ evidencia del arranque).
   - en el SHA del `test:`, pytest con `--junitxml` sale con 1 y cada *node id* declarado aparece como
     `failure` (falla en el cuerpo, no `error` de preparación) con el tipo declarado **y** el
     fragmento en su mensaje; una falla en otra aserción del mismo test no lo contiene y rechaza;
+  - **nombre nuevo** (ronda 10, hallazgo 3): si el tipo declarado es `ImportError` (o
+    `ModuleNotFoundError`) o `AttributeError`, el `test:` lleva además el trailer
+    `Flujo-Nombre-Nuevo: <modulo>[:<atributo>]`, y el juez exige, por análisis estático con `ast`
+    (sin importar el candidato): que ese módulo o atributo **no esté definido** en el commit anterior
+    al `test:` (ni como archivo del módulo ni como definición, asignación o import de nivel superior
+    del módulo); que el mensaje de la excepción **nombre** ese módulo o atributo (`No module named
+    '<m>'`, `cannot import name '<a>'`, `has no attribute '<a>'`); y que en el `feat:`/`fix:` exista.
+    Sin el trailer, con un nombre que ya existía, o con una excepción sobre otro nombre (por ejemplo,
+    `.strip()` sobre el `None` que devuelve una función existente), rechaza aunque coincidan el tipo y
+    el fragmento. La misma lógica la usan `arranque.yml` (T004) y el ejecutor (T048);
   - en el `feat:`/`fix:`, el diff no toca tests, pytest sale con 0, cada *node id* declarado aparece
     ejecutado y en verde (no `skipped`) y el total recogido (`--collect-only -q`) no baja;
   - `refactor:` que cambia tests → aviso en la evidencia.
@@ -302,7 +315,11 @@ evidencia del arranque).
   el intento `completo`, el check compara cada parte recuperada con él, y un workflow de la base
   sobre `issue_comment` (`edited`, `deleted`; solo `actions: write`) vuelve a correr el check del
   HEAD ante **toda** edición o eliminación de un comentario en el PR, sin filtrar por contenido
-  (rondas 8 y 9); comparte un candado local con el inicio de un intento.
+  (rondas 8 y 9). Una edición que llega con el check ya corriendo no se pierde (ronda 10, hallazgo
+  1): el check anota `leido=<fecha>` al terminar de leer las partes, y el workflow espera y vuelve a
+  correrlo hasta ver una ejecución terminada con `leido` posterior a la edición; sus ejecuciones no
+  se cancelan entre sí, y si no lo confirma termina en fallo visible. `pr listo` comparte un candado
+  local con el inicio de un intento.
   Se prueba invocando `pr listo` entre el registro del pendiente y el recálculo (T065). El inicio de
   un intento deja una **marca duradera** en el perfil de `agentes` antes de pasar a borrador, y `pr
   listo` la respeta hasta que el intento se reconcilia con GitHub (ronda 6, hallazgo 2): un corte
@@ -379,17 +396,19 @@ evidencia del arranque).
   base. **No vuelca** la salida cruda de los tests al log: la captura en archivos, arma un
   resumen por SHA con campos fijos y pasa Gitleaks sobre el resumen **antes** de publicarlo como log
   y como artefacto (ronda 5, hallazgo 5). El resumen trae, por SHA: código de salida, total
-  recogido, trailers `Flujo-Tests:`/`Flujo-Falla:`, el **estado de cada *node id* declarado**
+  recogido, trailers `Flujo-Tests:`/`Flujo-Falla:`/`Flujo-Nombre-Nuevo:`, el **estado de cada *node id* declarado**
   (`failure` en el cuerpo, `error` en la preparación, `passed`, `skipped`, ausente) con tipo y
   fragmento del mensaje en las fallas, y el **veredicto del par** según la constitución II (ronda 5,
   hallazgo 1). Ese resumen es la evidencia provisional: va en el encargo manual y, hasta que exista
   el ejecutor, `flujo revisar` lo cita con procedencia `arranque` (identificador = ejecución y
   artefacto de Actions, digest = SHA-256 del artefacto). En la fase 1 (sin tests) el código 5 es
   esperado. Durante el arranque, el check provisional no publica el digest de `entradas`, así que el
-  dueño pasa los PR a "listo para revisar" con el informe del HEAD y la evidencia que cita a la
-  vista, después de comprobar en el índice que el informe es el último intento de revisión (con
-  veredicto admisible) y la evidencia que cita es el último intento de verificación, en verde, sin
-  pendientes (PILOTO.md §0, paso 9; rondas 8 y 9); desde que se fusiona T061, lo hace `flujo pr listo`
+  dueño pasa los PR a "listo para revisar" con la regla por papel de PILOTO.md §0, paso 9 (rondas 8
+  a 10): el informe es el último intento de revisión del HEAD, con veredicto admisible, sin
+  pendientes e íntegro según un comentario `flujo:cotejo` del bot (bytes de cada parte contra su
+  digest esperado del índice, posterior a la última edición); en un PR de código, además, la
+  evidencia que cita es el último intento de verificación, en verde e íntegra; un PR de spec no
+  tiene verificación. Desde que se fusiona T061, lo hace `flujo pr listo`
   (ronda 6, hallazgo 7). El PR de andamiaje (fase 1) no tiene juez de arranque en su base: lo
   juzgan la revisión y el dueño. Cada PR del kit lo abre el bot
   en borrador antes de publicar evidencia e informe.

@@ -8,7 +8,8 @@ Cada informe o evidencia es un comentario del bot en el PR, completo, que empiez
 <!-- flujo:<tipo> pr=<n> sha=<sha> papel=<papel> tarea=<t> intento=<n> parte=<i>/<k> -->
 ```
 
-`<tipo>`: `revision` | `evidencia` | `rapido`. Una `revision` de papel `codigo` lleva además
+`<tipo>`: `revision` | `evidencia` | `rapido` | `cotejo` (este último solo durante el arranque y
+el check no lo cuenta como entrada; ver "Durante el arranque"). Una `revision` de papel `codigo` lleva además
 `evidencia=<id> digest=<sha256> procedencia=ejecutor|arranque` de la evidencia que leyó. Una
 declaración `rapido` lleva, en un bloque JSON:
 
@@ -55,11 +56,19 @@ código, como datos. Antes de publicar, el contenido pasa el detector de secreto
   cualquier punto, o el detector de secretos frena la publicación, la marca y el borrador quedan, y
   `pr listo` no lo saca de ahí hasta reconciliar el intento con GitHub.
 - **Durante el arranque** (hasta que se fusiona T061, cuando el check real publica `entradas=`),
-  `pr listo` no saca de borrador los PR del kit: lo hace el dueño, con el informe del revisor del
-  HEAD y la evidencia que ese informe cita (identificador, digest, procedencia) a la vista, después
-  de comprobar en el índice que el informe es el **último intento de revisión** del HEAD, con
-  veredicto admisible, y que la evidencia que cita es el **último intento de verificación** del
-  HEAD, en verde, sin pendientes (PILOTO.md §0, paso 9).
+  `pr listo` no saca de borrador los PR del kit: lo hace el dueño con la regla **por papel** de
+  PILOTO.md §0, paso 9:
+  - **Todos los papeles:** el informe es el **último intento de revisión** del HEAD, con veredicto
+    admisible, sin intentos pendientes, y está **íntegro**: el bot recupera todas sus partes
+    vigentes, compara los bytes de cada una con su digest esperado del índice y publica el
+    resultado en un comentario `flujo:cotejo` (HEAD, intento, digest esperado y obtenido por parte,
+    `integro` o `alterado`). El cotejo vale solo si es posterior a la última edición de cualquier
+    comentario del PR; si no, se repite.
+  - **`spec`:** nada más. Un PR de spec no produce verificación (no hay `evidencia_id`).
+  - **`codigo`:** además, la evidencia que cita el informe (identificador, digest, procedencia) es
+    el **último intento de verificación** del HEAD, en verde, y también está íntegra en el cotejo.
+    Excepción: el PR de andamiaje (fase 1), que no tiene `arranque.yml` en su base; lo juzgan la
+    revisión y el dueño.
 - Los PR se abren como **borrador** y solo `flujo pr listo` los pasa a "listo para revisar", con el
   check en verde. GitHub no permite fusionar un borrador.
 
@@ -108,9 +117,19 @@ conjunto incompleto → el check falla.
   `flujo` del HEAD ante **toda** edición o eliminación de un comentario en un PR, sin filtrar por su
   contenido (una edición que quita el encabezado `flujo:` también cuenta). El check recalcula con
   las partes que quedan y sus digests.
+  **La reevaluación queda pendiente hasta que la cumple una ejecución posterior a la edición**
+  (ronda 10): el check anota en su resumen el instante en que terminó de leer las partes
+  (`leido=<fecha ISO>`). El workflow de comentarios toma la fecha del evento de la edición y, si la
+  última ejecución del check del HEAD está en curso, **espera a que termine** y la vuelve a correr; no
+  termina hasta ver una ejecución **terminada** cuyo `leido` sea posterior a esa fecha. Sus
+  ejecuciones no se cancelan entre sí (`concurrency` por PR con `cancel-in-progress: false`), así
+  que dos ediciones seguidas dejan cada una su propia reevaluación. Si no puede confirmarlo (tiempo
+  agotado, error de la API), termina en **fallo**, visible en el PR, y el dueño no pasa el PR a
+  "listo" ni lo fusiona mientras haya un fallo de este workflow posterior al último verde del check.
   `flujo pr listo` recalcula ese digest y solo saca el PR de borrador si el último check terminado
-  está en verde **y** su `entradas` coincide, no hay ningún intento `pendiente` y no queda ninguna
-  marca duradera de intento para ese PR (FR-034b).
+  está en verde **y** su `entradas` coincide, no hay ningún intento `pendiente`, no queda ninguna
+  marca duradera de intento para ese PR y no hay ninguna ejecución del workflow de comentarios en
+  curso o fallida posterior a ese verde (FR-034b).
 - **Configuración por repositorio** (leída de la base): `rapido_produccion_exige_tdd`. En el repo
   del kit vale `true`: un rápido que toca producción **en cualquier commit** desde la base (rutas y
   secciones de cada commit, no solo del diff final) exige el recorrido TDD de FR-023 además de la
