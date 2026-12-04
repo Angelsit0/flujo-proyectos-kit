@@ -606,6 +606,15 @@ marcadas y sus registros guardados.
   `git config … core.hooksPath`), y la guardia `contexto` niega escribir en `.git/`. `flujo doctor`
   comprueba el valor **efectivo** en cada worktree. Un commit normal en un repo con un hook marcador
   y con una configuración de repo y de usuario previas que apuntan a ese hook no lo ejecuta.
+  Lo mismo vale para los **programas externos que Git llama sin ser hooks** (ronda 14): filtros de
+  contenido (`filter.<d>.clean`/`smudge`/`process`), `diff.<d>.textconv`/`command` y
+  `merge.<d>.driver`, que `.gitattributes` del proyecto puede seleccionar. Como solo corren si están
+  **definidos** en la configuración efectiva, la regla es que en `agentes` no haya ninguno:
+  `instalador` no define ninguno, `peligrosos` niega definirlos (`git config … filter.*`, `diff.*`,
+  `merge.*`, también con `-c`), `contexto` ya niega escribir `.git/config` y la configuración de
+  usuario de Git, y `flujo doctor` y `flujo puerta1` fallan si `git config --show-origin
+  --get-regexp` encuentra alguno en el worktree. Un `git add` de un archivo con un filtro marcador
+  seleccionado por `.gitattributes` no lo ejecuta, y uno sin filtro se completa.
 - **FR-047**: Los hooks que Claude ejecuta en `agentes` MUST limitarse a definiciones aprobadas: las
   guardias gestionadas y el hook de estado de Orca (`orca-agent-hook.exe`). El mecanismo se elige en
   una tarea de verificación previa, con dos alternativas: **(A)** `allowManagedHooksOnly` en la
@@ -769,7 +778,8 @@ marcadas y sus registros guardados.
     (falsificables en v0.1, ver arriba): un índice alterado después de un cotejo íntegro (por
     ejemplo, un enlace duplicado) es parte de ese riesgo aceptado, no un mecanismo más.
   - La ventana entre que una evaluación vieja publica `success` en `flujo-vigente` y lo corrige la
-    mide T016 al construir; si GitHub admite el merge en ella, R9 se rediseña antes de T060.- **El CI de GitHub es informativo**: el dueño lo ve en el PR, pero la puerta la decide el check
+    mide T016 al construir; si GitHub admite el merge en ella, R9 se rediseña antes de T060.
+- **El CI de GitHub es informativo**: el dueño lo ve en el PR, pero la puerta la decide el check
   `flujo` con la evidencia del ejecutor (FR-034). Consumir el CI obligaría a acreditar que corrió la
   definición de la base y a invalidar el verde si se repite; el ejecutor ya corre los mismos pasos
   sobre el SHA exacto con lógica que el PR no puede cambiar.

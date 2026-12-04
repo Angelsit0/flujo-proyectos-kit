@@ -33,7 +33,7 @@ correcta. Lo único fiable es intentar lo prohibido y ver que falla.
 - El commit `test: …` solo toca tests (si toca un archivo mixto, **ninguna** de sus secciones
   cambiadas puede ser de producción), **declara** qué tests deben fallar y con qué falla esperada
   (tipo, un fragmento del mensaje de la aserción de comportamiento **y su archivo y línea**), y
-  falla **ahí**, en esa línea (la excepción se lanza en ella, no dentro de algo que llama): pytest
+  falla **ahí**, en esa línea (un `AssertionError` se lanza en ella, no dentro de algo que llama; un `ImportError`/`AttributeError` admitido por nombre nuevo solo exige que la línea esté en el traceback): pytest
   sale con código **1** (no con 2, error de recolección, ni con 5, sin tests) y cada test declarado
   falla en su cuerpo con ese tipo y ese mensaje (por defecto `AssertionError`;
   `ImportError`/`AttributeError` solo si el rojo declara el **nombre nuevo** que espera, ese nombre

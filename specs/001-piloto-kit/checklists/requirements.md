@@ -122,4 +122,7 @@
     decisión del dueño se corrigieron el carril rápido como intento, el origen del `AssertionError` y
     el menor; el índice alterado y la ventana de `flujo-vigente` quedan como riesgo aceptado y
     medición de T016. Desde aquí rige la regla de corte de PILOTO.md §0.
-17. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
+17. **Ronda 14 de Codex (2026-12-04, `NO LISTO`, sobre `4730bec`, con la regla de corte)**: 1
+    bloqueante (filtros, `textconv` y drivers de Git que podían correr código del proyecto en
+    Windows) y 3 menores. Corregidos con FR-046, la constitución II y tareas (T016, T022, T030, T033).
+18. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.

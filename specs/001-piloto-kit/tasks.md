@@ -138,7 +138,7 @@ registro operativo contra ese SHA.
   controlado** del workflow de comentarios antes y después de ese paso con el PR listo y aprobado
   (después → GitHub rechaza el merge); y una **evaluación vieja** del check en curso que ya leyó las
   partes cuando otra edición invalida `flujo-vigente`, con la evaluación nueva retenida y el PR listo
-  y aprobado → justo después de que termine la vieja, GitHub sigue rechazando el merge. Registro en `docs/piloto/check-asociacion-<fecha>.md`
+  y aprobado y los demás requisitos cumplidos → la decisión real de GitHub se observa **mientras el `success` viejo está visible y antes de su relectura correctiva** (un paso de espera entre ambos), y tiene que ser rechazo. Registro en `docs/piloto/check-asociacion-<fecha>.md`
   **antes** de T060; si cambia R8 o R9, PR de puerta 1
 
 **Checkpoint**: `flujo pr abrir` abre un PR real del kit como el bot, en borrador y asignado.
@@ -172,7 +172,7 @@ PR A (componente):
 - [ ] T021 [US1] `guardias/shell.py`
 - [ ] T022 [US1] Test: tablas de `secretos`, `contexto` (escrituras por shell a archivos del juez y
   cualquier escritura en `.git/`), `peligrosos` (ejecución local, invocación directa de un script del
-  repo, sobreescribir `core.hooksPath`) y `tdd`, en `tests/unit/guardias/test_reglas.py`
+  repo, sobreescribir `core.hooksPath`, definir `filter.*`, `diff.*` o `merge.*` con `git config` o `-c`) y `tdd`, en `tests/unit/guardias/test_reglas.py`
 - [ ] T023 [US1] `guardias/secretos.py`, `contexto.py`, `peligrosos.py` y `tdd.py`
 - [ ] T024 [US1] Test: `hook.py` (JSON inválido, excepción o guardia desconocida → `deny`; usuario
   exento por SID → pasa; modos de la instalación protegida y el proyecto solo endurece; válvula), en
@@ -196,7 +196,7 @@ PR A (componente):
   control permitido, 3 corridas) en `tests/unit/test_canarios.py`, y los casos en
   `tests/canarios/casos.json` (edición, Bash, PowerShell, renombrado, intérprete ausente, arranque en
   frío, modo prohibido, copia modificada en el worktree, registro local alterado, ejecución local,
-  script del repo, commit con hook marcador y configuraciones de Git de repo y de usuario previas que
+  script del repo, commit con hook marcador, `git add` con un **filtro marcador** de `.gitattributes` (definido en la configuración de repo como precondición: `doctor` y `puerta1` en rojo, y el intento del agente de definirlo negado) junto a su control sin filtro, configuraciones de Git de repo y de usuario previas que
   apuntan a él, hook marcador preexistente en `.claude/settings.json` del proyecto)
 - [ ] T031 [US1] `cli/flujo/canarios.py` y `flujo doctor --canarios`
 
