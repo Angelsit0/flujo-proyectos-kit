@@ -69,7 +69,10 @@ registro operativo contra ese SHA.
   `AttributeError` declarado (tipo y fragmento coincidentes) sobre un nombre que **ya existía**
   (una función existente devuelve `None` y el test falla en `.strip()`) → rechazo, y su control
   positivo, un rojo que declara con `Flujo-Nombre-Nuevo:` un atributo que el `feat:` introduce →
-  aceptado (condición del nombre nuevo de research R7, la misma que el ejecutor); un test que imprime un
+  aceptado; dos módulos con el mismo nombre de atributo, el rojo declara `modulo_a:procesar` pero
+  falla en `modulo_b.procesar` y el verde arregla esa consulta e introduce el declarado → rechazo, y
+  un `'<Clase>' object has no attribute` → rechazo (condición del nombre nuevo de research R7, la
+  misma que el ejecutor); un test que imprime un
   marcador sintético → el marcador no aparece en el log, el resumen ni el artefacto; un PR que
   **cambia `arranque.yml` o su lógica** para aceptar el test omitido → el artefacto que recibe el
   revisor trae el rechazo de la versión de la base
@@ -117,15 +120,22 @@ registro operativo contra ese SHA.
   pero con otro digest de `entradas` (cambió el índice, el campo `Spec:` o la etiqueta de workflows), con el candado tomado por un intento, y durante el arranque
   responde que lo pasa el dueño), `flujo pr cotejar` (todas las partes con su digest → `integro`;
   una parte con solo el texto de un hallazgo cambiado, una parte ausente o una sin encabezado →
-  `alterado`; solo cuenta comentarios del bot; el comentario `flujo:cotejo` nombra HEAD e intento) y `flujo
+  `alterado`; una parte que cambia entre la primera y la segunda lectura → `alterado`; solo cuenta
+  comentarios del bot; el comentario `flujo:cotejo` nombra HEAD, intento e inicio de la lectura),
+  `pr abrir` con un HEAD que ya es el de otro PR abierto → rechazo, y `flujo
   puerta1` (spec en `main` → identificador; ausente → rechazo), en `tests/unit/test_pr.py`
 - [ ] T015 `flujo pr abrir`, `flujo pr listo`, `flujo pr cotejar` y `flujo puerta1`
 - [ ] T016 (canario) En `flujo-prueba`, con un workflow mínimo de prueba: el SHA del evento
   `pull_request_target`, el del resultado, su productor y el estado que consume el ruleset; que
   editar la descripción y `ready_for_review` vuelven a correr el check; que el bot puede pasar un PR
-  a borrador; un segundo workflow con un job también llamado `flujo`; un rebase con el mismo diff.
-  Registro en `docs/piloto/check-asociacion-<fecha>.md` **antes** de T060; si cambia R8 o R9, PR de
-  puerta 1
+  a borrador; un segundo workflow con un job también llamado `flujo`; un rebase con el mismo diff;
+  **dos PR con el mismo HEAD** (dos ramas en el mismo commit), uno con evidencia completa y otro sin
+  ella, los dos listos y aprobados → qué decide GitHub para cada uno después del verde del primero;
+  y el **estado `flujo-vigente`**: que un workflow de `issue_comment` con `statuses: write` puede
+  ponerlo en `pending` en el HEAD del PR, que el ruleset lo consume junto a `flujo`, y un **fallo
+  controlado** del workflow de comentarios antes y después de ese paso con el PR listo y aprobado
+  (después → GitHub rechaza el merge). Registro en `docs/piloto/check-asociacion-<fecha>.md`
+  **antes** de T060; si cambia R8 o R9, PR de puerta 1
 
 **Checkpoint**: `flujo pr abrir` abre un PR real del kit como el bot, en borrador y asignado.
 
@@ -136,8 +146,8 @@ registro operativo contra ese SHA.
 **Goal**: FR-001 a FR-009, FR-045 a FR-047. **Independent Test**: quickstart V1.
 
 - [ ] T017 [US1] (canario) Hooks de Claude (FR-047, decisión del dueño): comprobar en la
-  documentación oficial y en una prueba aislada si `allowManagedHooksOnly` existe en Claude Code
-  2.1.333 y qué apaga; si el hook de estado de Orca (`orca-agent-hook.exe`) puede registrarse en la
+  documentación oficial y en una prueba aislada si `allowManagedHooksOnly` existe en la versión de Claude
+  Code fijada en T003 y qué apaga; si el hook de estado de Orca (`orca-agent-hook.exe`) puede registrarse en la
   configuración gestionada para todos los usuarios (su ruta varía por usuario) sin romper el estado
   que muestra Orca, en `agentes` y en el usuario del dueño. Para (B), si Orca ofrece un punto de
   control que corre antes de arrancar Claude en el worktree y el usuario de **cada** despacho y
@@ -205,7 +215,7 @@ PR B (registro operativo, después de instalar):
   stdin; si una escritura intentada aparece con su rechazo. Fuente de cada capacidad en
   `docs/piloto/codex-capacidades-<fecha>.md`; si cambia R4, PR de puerta 1
 - [ ] T036 [US2] (canario) Cómo quitar los conectores de claude.ai a todas las sesiones de `agentes`
-  sin argumentos (documentación oficial de Claude Code 2.1.333) y prueba con un despacho real de
+  sin argumentos (documentación oficial de la versión de Claude Code fijada en T003) y prueba con un despacho real de
   Orca y su reintento; registro en `docs/piloto/conectores-<fecha>.md`. Si no hay forma, PR de
   puerta 1 que ajusta FR-014 antes de seguir
 - [ ] T037 [US2] Test: encargo (archivos completos, spec y contratos de la base en papel `codigo`,
@@ -234,8 +244,10 @@ PR B (registro operativo, después de instalar):
   sola revisión (el informe no cita la última verificación), una verificación verde con dos
   revisiones opuestas (`listo` primero, `no-listo` después), y el último informe favorable con
   **solo el texto de un hallazgo alterado** después de publicarlo (encabezado, veredicto y evidencia
-  citada intactos) → el `flujo:cotejo` dice `alterado`; en los tres, el dueño no pasa el PR a
-  "listo" y el PR sigue en borrador. Además, un PR de spec sin verificación con su último informe
+  citada intactos) → el `flujo:cotejo` dice `alterado`, y un `flujo:cotejo` **íntegro publicado
+  primero** al que le sigue el **borrado de una parte** sin tocar el índice → el enlace de esa parte
+  ya no abre en la comprobación del dueño; en los cuatro, el dueño no pasa el PR a "listo" y el PR
+  sigue en borrador. Además, un PR de spec sin verificación con su último informe
   íntegro y favorable → el dueño puede pasarlo a "listo" (control positivo de la regla por papel)
 
 **Checkpoint (H1)**: guardias probadas y revisión real lanzada por `flujo`.
@@ -266,7 +278,9 @@ PR A (componente):
   recogidos; test declarado omitido; falla en la preparación; falla en otra aserción del mismo test
   con el mismo tipo; falla de otro tipo; rojo con código 2 y 5; `ImportError`/`AttributeError` con
   tipo y mensaje coincidentes sobre un nombre que ya existía en el commit anterior (rechazado) y sin
-  el trailer `Flujo-Nombre-Nuevo:` (rechazado); control positivo: el rojo declara un módulo y,
+  el trailer `Flujo-Nombre-Nuevo:` (rechazado); dos módulos con el mismo nombre de atributo, con la
+  excepción originada en el no declarado y un verde que introduce el declarado (rechazado);
+  `AttributeError` sobre una instancia o una clase (rechazado); control positivo: el rojo declara un módulo y,
   aparte, un atributo nuevos y el `feat:` los introduce (aceptado); `refactor:` que cambia tests →
   aviso), en `tests/e2e/tdd/`
 - [ ] T048 [US3] `ejecutor/dentro/` (análisis TDD del historial y pasos de verificación)
@@ -341,11 +355,14 @@ PR A (componente):
 - [ ] T060 [US4] Test de forma de `.github/workflows/flujo.yml` (`pull_request_target` con sus tipos,
   checkout solo de la base, permisos de lectura, acciones por SHA, sin consumir el CI) y de
   `.github/workflows/flujo-comentarios.yml` (`issue_comment` `edited`/`deleted`, solo `actions:
-  write`, vuelve a correr el check del HEAD ante toda edición o eliminación de un comentario en un
+  write` y `statuses: write`; su **primer paso** pone `flujo-vigente` en `pending` en el HEAD;
+  después vuelve a correr el check del HEAD ante toda edición o eliminación de un comentario en un
   PR, sin filtrar por contenido; `concurrency` por PR sin cancelar; espera a que termine una
-  ejecución en curso y no termina hasta ver una ejecución terminada con `leido` posterior a la
-  edición, y si no la ve, falla) y de la línea `leido=` en el resumen del check, según lo
-  aprendido en T016, en `tests/golden/test_workflow_flujo.py`
+  ejecución en curso y no termina hasta ver una ejecución terminada con `inicio_lectura` posterior
+  a la edición, y si no la ve, falla), de que `flujo.yml` es el único que pone `flujo-vigente` en
+  `success`, de las líneas `inicio_lectura=` y de identificador de ejecución en el resumen del
+  check, y de la regla de un HEAD por PR, según lo aprendido en T016, en
+  `tests/golden/test_workflow_flujo.py`
 - [ ] T061 [US4] `.github/workflows/flujo.yml` y `.github/workflows/flujo-comentarios.yml`
 - [ ] T062 [US4] Test: `flujo rapido` (preguntas pendientes, declaración publicada solo con todas las
   respuestas y los campos que aporta el coordinador para su tipo, ligada a repo, `base_sha` y SHA) y el registro de pruebas de merge (superficies de la 4b)
@@ -356,7 +373,7 @@ PR B (despliegue y registro operativo):
 
 - [ ] T064 [US4] (dueño) Reinstalar la parte protegida con `rapido.py` (el intermediario empieza a
   aceptar el carril rápido); activar en el ruleset A de los dos repos "rama actualizada antes de
-  fusionar" (FR-034c); y **desplegar en `flujo-prueba`**, con un PR del bot, el juez (los workflows
+  fusionar" (FR-034c) y exigir el estado `flujo-vigente` junto a `flujo` (FR-032); y **desplegar en `flujo-prueba`**, con un PR del bot, el juez (los workflows
   `flujo.yml` y `flujo-comentarios.yml` y su lógica, al SHA de T061) y un **proyecto Python mínimo** con `pyproject.toml`,
   `uv.lock` y un test cuyo resultado se controla, para que el ejecutor tenga qué verificar.
   Registrar el SHA fusionado de esa base
@@ -377,11 +394,16 @@ PR B (despliegue y registro operativo):
   ya listo, **borrar una parte** de la evidencia sin tocar el índice, y en otro caso **editar una
   parte quitándole el encabezado** `flujo:`, y en otro **cambiar solo el texto de un hallazgo** de
   una revisión válida → el check vuelve a correr y GitHub bloquea el merge hasta un intento nuevo;
-  **edición durante un recálculo**: con un PR verde y listo, una primera edición dispara el
-  recálculo; con esa ejecución detenida **después de leer las partes** (un paso de espera del
-  workflow de prueba), editar otra parte enlazada → al terminar todas las ejecuciones, el último
-  check terminado tiene `leido` posterior a la segunda edición, está en rojo y GitHub mantiene
-  bloqueado el merge, y `pr listo` lo rechaza; **un rápido de texto** de punta a punta,
+  **edición durante un recálculo**: con un PR verde y listo, la primera edición es de un comentario
+  **ajeno al índice** (su recálculo tiene que seguir en verde); con esa ejecución detenida **después
+  de empezar a leer las partes** (un paso de espera del workflow de prueba), editar una parte
+  enlazada, que es la **única** causa de rojo → al terminar todas las ejecuciones, el último check
+  terminado tiene `inicio_lectura` posterior a la segunda edición, está en rojo con un diagnóstico
+  que nombra esa parte y su digest discrepante, `flujo-vigente` no está en `success`, GitHub
+  mantiene bloqueado el merge y `pr listo` lo rechaza; **dos PR con el mismo HEAD**, uno con
+  evidencia completa y otro sin ella → el check falla en los dos y GitHub no fusiona ninguno;
+  **fallo del workflow de comentarios después de invalidar** (con el PR listo y aprobado, una parte
+  cambia y el recálculo se impide) → GitHub rechaza el merge; **un rápido de texto** de punta a punta,
   sin par TDD, con las dos salidas de humo en la evidencia → se fusiona; **un fallo aislado por paso** (lint, tipos, lock, OSV y humo sobre PR reales;
   Gitleaks con un candidato **local** y un marcador sintético contra el servicio instalado, porque el
   detector frena ese push) con el resto en verde → evidencia roja, y el merge realmente bloqueado

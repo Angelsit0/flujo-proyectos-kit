@@ -104,4 +104,11 @@
     FR-034b, los supuestos de arranque y versiones, PILOTO.md §0 paso 9, la constitución II y las
     versiones fijadas, research (R7, R9, R13), contratos (CLI y check), plan y tareas (T003, T004,
     T014, T015, T043, T045, T046, T047, T056, T060, T065).
-14. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
+14. **Ronda 11 de Codex (2026-12-04, `NO LISTO`, sobre `ac3b2d3`)**: los importantes 4 y 5 de la
+    ronda 10 resueltos y los bloqueantes 1 a 3 en parte; 4 bloqueantes (cotejo que sigue pareciendo
+    vigente tras borrar una parte, fallo del workflow auxiliar con el verde en pie, excepción
+    atribuida al módulo equivocado, dos PR con el mismo HEAD), 1 importante (`leido` al final de la
+    lectura) y 1 menor (versiones operativas). Corregidos con FR-032, FR-034b, el supuesto del
+    riesgo aceptado, PILOTO.md §0 paso 9, la constitución II, research (R5, R7, R9, R13, hooks),
+    contratos (CLI y check) y tareas (T004, T014, T016, T017, T036, T043, T047, T060, T064, T065).
+15. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.

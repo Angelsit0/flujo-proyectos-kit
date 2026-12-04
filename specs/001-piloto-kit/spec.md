@@ -48,7 +48,7 @@ en esta spec no es del piloto (ver "Fuera de alcance" en Assumptions).
 - Q: ¿Se activa `allowManagedHooksOnly` para que ningún proyecto ejecute hooks propios? → A: Todavía
   no. El dueño usa el hook de estado de Orca (`orca-agent-hook.exe`, en la configuración de usuario
   de Claude), que ese ajuste apagaría en todos los usuarios. Antes hay que verificar que el ajuste
-  existe en Claude Code 2.1.333 y que el hook de Orca puede ir en la configuración gestionada sin
+  existe en la versión de Claude Code fijada en T003 y que el hook de Orca puede ir en la configuración gestionada sin
   romper su estado. Las dos alternativas quedan en una tarea de verificación (FR-047).
 
 ## User Scenarios & Testing *(mandatory)*
@@ -504,9 +504,10 @@ marcadas y sus registros guardados.
   vida, y MUST asignar cada PR al dueño del repo.
 - **FR-031**: Ni el kit, ni el bot, ni los agentes MUST poder aprobar ni fusionar un PR; esas
   acciones MUST estar negadas en las reglas del agente y en la guardia `modo`.
-- **FR-032**: El repo del kit y cada proyecto generado MUST tener **un solo** check obligatorio,
+- **FR-032**: El repo del kit y cada proyecto generado MUST tener **un solo** check que decide,
   `flujo`, que corre siempre y decide qué aplica: spec, código o carril rápido. Su lógica MUST
-  leerse de la rama base, no del PR.
+  leerse de la rama base, no del PR. El ruleset A exige además el estado `flujo-vigente`, que no
+  decide nada: lo invalida el workflow de comentarios y solo lo restablece `flujo` (FR-034b).
 - **FR-033**: Un PR es de spec si su rama tiene la forma `NNN-nombre`. En un PR de spec, el check
   MUST exigir que todos los archivos (las dos rutas de cada renombrado) estén dentro de un único
   `specs/NNN-…/` (listando los que sobran si no) y que exista el informe del revisor de spec.
@@ -538,10 +539,14 @@ marcadas y sus registros guardados.
   de la base vuelve a correr el check del HEAD ante **toda** edición o eliminación de un comentario
   en el PR: si una parte desaparece o cambia después del verde (aunque conserve encabezado y
   veredicto, o pierda el encabezado), el check falla y el merge queda bloqueado aunque el PR ya
-  estuviera listo, hasta que se publique un intento nuevo. Esa reevaluación queda **pendiente hasta
-  que la cumpla una ejecución del check que leyó las partes después de la edición**: si el check
-  está corriendo cuando llega la edición, el workflow espera a que termine y lo vuelve a correr, y si
-  no puede confirmarlo termina en fallo visible en el PR. `pr listo` y el inicio de un intento se
+  estuviera listo, hasta que se publique un intento nuevo. Lo primero que hace ese workflow es poner
+  en `pending` un segundo control obligatorio del ruleset A (`flujo-vigente`), que solo el check
+  devuelve a verde; y la reevaluación queda **pendiente hasta que la cumpla una ejecución del check
+  que empezó a leer las partes después de la edición**: si el check está corriendo cuando llega la
+  edición, el workflow espera a que termine y lo vuelve a correr. Un fallo posterior a ese primer
+  paso deja el merge bloqueado; un fallo del primer paso es un riesgo aceptado (ver Assumptions). El
+  check falla también si otro PR abierto tiene el mismo HEAD, porque el estado vive en el SHA.
+  `pr listo` y el inicio de un intento se
   serializan, y el inicio de un intento deja una **marca duradera** (fuera del worktree, en el
   perfil de `agentes`) **antes** de pasar el PR a borrador, que `pr listo` comprueba bajo el mismo
   candado y que solo se retira cuando el intento queda reconciliado con GitHub (índice `completo`
@@ -603,8 +608,8 @@ marcadas y sus registros guardados.
 - **FR-047**: Los hooks que Claude ejecuta en `agentes` MUST limitarse a definiciones aprobadas: las
   guardias gestionadas y el hook de estado de Orca (`orca-agent-hook.exe`). El mecanismo se elige en
   una tarea de verificación previa, con dos alternativas: **(A)** `allowManagedHooksOnly` en la
-  configuración gestionada, con el hook de Orca registrado ahí, solo si el ajuste existe en Claude
-  Code 2.1.333 y Orca sigue mostrando el estado de los agentes en todos los usuarios; **(B)** si no,
+  configuración gestionada, con el hook de Orca registrado ahí, solo si el ajuste existe en la versión
+  de Claude Code fijada en T003 (2.1.333 al escribir esto) y Orca sigue mostrando el estado de los agentes en todos los usuarios; **(B)** si no,
   una comprobación de las definiciones de hooks **efectivas** (usuario y proyecto) que corre **antes
   de que Claude arranque en el worktree y el usuario de cada despacho y de cada reintento** de Orca,
   y que impide arrancar si hay un hook fuera de la lista aprobada; además `contexto` pide
@@ -741,7 +746,8 @@ marcadas y sus registros guardados.
   revisar" el **dueño**, con la regla por papel de PILOTO.md §0, paso 9: en todo PR, el informe
   es el **último intento de revisión** del HEAD, con veredicto admisible, sin intentos pendientes, e
   **íntegro** según un cotejo publicado en el PR (los bytes de cada parte contra su digest esperado
-  del índice, posterior a la última edición de comentarios); en un PR de **spec** no se pide
+  del índice, leídas dos veces; es el último comentario del PR, y el dueño abre cada enlace de
+  parte justo antes de pasar a "listo" y otra vez antes de fusionar); en un PR de **spec** no se pide
   verificación; en un PR de **código**, además, la evidencia que cita el informe (identificador,
   digest y procedencia: `arranque` hasta T057, `ejecutor` desde T057) es el **último intento de
   verificación** del HEAD, en verde e íntegra. El PR de andamiaje (fase 1, que crea `arranque.yml`) no tiene juez en su base: lo
@@ -749,6 +755,13 @@ marcadas y sus registros guardados.
   lanza a mano con el procedimiento endurecido de PILOTO.md §0 (detector antes de enviar, identidad
   `agentes`, `--ignore-user-config` y política de aprobaciones explícita); cada PR del kit lo abre el
   bot como borrador antes de publicar en él la evidencia y el informe.
+- **Riesgo aceptado del workflow de comentarios**: si una parte cambia después del verde y la
+  **primera** llamada del workflow de comentarios (poner `flujo-vigente` en `pending`) falla, el
+  verde anterior sigue en pie hasta la próxima evaluación. El workflow termina en fallo visible, `pr
+  listo` no avanza y el dueño no fusiona con ese fallo a la vista; T016 mide el caso con un fallo
+  controlado antes y después de ese paso, y si un fallo **posterior** no bloquea en GitHub, R9 se
+  rediseña antes de T060. Como en v0.1 los comentarios del bot ya no son infalsificables (ver
+  arriba), este riesgo no cambia lo que el piloto demuestra.
 - **El CI de GitHub es informativo**: el dueño lo ve en el PR, pero la puerta la decide el check
   `flujo` con la evidencia del ejecutor (FR-034). Consumir el CI obligaría a acreditar que corrió la
   definición de la base y a invalidar el verde si se repite; el ejecutor ya corre los mismos pasos

@@ -36,7 +36,8 @@ correcta. Lo único fiable es intentar lo prohibido y ver que falla.
   sale con código **1** (no con 2, error de recolección, ni con 5, sin tests) y cada test declarado
   falla en su cuerpo con ese tipo y ese mensaje (por defecto `AssertionError`;
   `ImportError`/`AttributeError` solo si el rojo declara el **nombre nuevo** que espera, ese nombre
-  **no existe** en el commit anterior al `test:`, la excepción se refiere **a ese nombre** y el
+  **no existe** en el commit anterior al `test:`, la excepción identifica **ese módulo y ese
+  atributo** (no solo el nombre corto; si no se puede determinar el objeto de origen, no vale) y el
   `feat:`/`fix:` siguiente lo introduce; una de esas excepciones sobre un nombre que ya existía,
   aunque coincidan tipo y mensaje, rechaza), no en la preparación ni en otra aserción. Los dos
   jueces (el de arranque y el ejecutor) aplican la misma condición.

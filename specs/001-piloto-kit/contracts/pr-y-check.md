@@ -60,10 +60,14 @@ código, como datos. Antes de publicar, el contenido pasa el detector de secreto
   PILOTO.md §0, paso 9:
   - **Todos los papeles:** el informe es el **último intento de revisión** del HEAD, con veredicto
     admisible, sin intentos pendientes, y está **íntegro**: el bot recupera todas sus partes
-    vigentes, compara los bytes de cada una con su digest esperado del índice y publica el
-    resultado en un comentario `flujo:cotejo` (HEAD, intento, digest esperado y obtenido por parte,
-    `integro` o `alterado`). El cotejo vale solo si es posterior a la última edición de cualquier
-    comentario del PR; si no, se repite.
+    vigentes **dos veces** (al empezar y al terminar; si difieren, `alterado`), compara los bytes de
+    cada una con su digest esperado del índice y publica el resultado en un comentario
+    `flujo:cotejo` (HEAD, intento, inicio de la lectura, digest esperado y obtenido por parte,
+    `integro` o `alterado`). El cotejo solo vale si es el **último comentario del PR** y ningún
+    comentario muestra una edición posterior a su inicio. Como un borrado no deja rastro visible, el
+    dueño, **justo antes de pasar a "listo" y otra vez justo antes de fusionar**, abre cada enlace de
+    parte del índice y comprueba que lleva a un comentario del bot con su encabezado `flujo:`; si
+    alguno no abre, no avanza y se repite el cotejo.
   - **`spec`:** nada más. Un PR de spec no produce verificación (no hay `evidencia_id`).
   - **`codigo`:** además, la evidencia que cita el informe (identificador, digest, procedencia) es
     el **último intento de verificación** del HEAD, en verde, y también está íntegra en el cotejo.
@@ -78,7 +82,8 @@ código, como datos. Antes de publicar, el contenido pasa el detector de secreto
   `ready_for_review`, `labeled`, `unlabeled`). Corre la definición y el código de la **rama base**. Nunca hace checkout del
   PR ni ejecuta su código; lee el PR por la API como datos estructurados y **falla** si la lista de
   archivos llega incompleta o truncada.
-- **Permisos**: `contents: read`, `pull-requests: read`.
+- **Permisos**: `contents: read`, `pull-requests: read` y `statuses: write` (solo para el estado
+  `flujo-vigente`, ver "Comentarios editados o borrados").
 - **El CI de GitHub no se consume**: es informativo (FR-034). La verificación que decide es la
   evidencia del ejecutor.
 - **Rama actualizada**: el ruleset A exige que la rama esté al día con `main` (FR-034c); si `main`
@@ -113,23 +118,36 @@ conjunto incompleto → el check falla.
   no se recupera hace fallar el check), campo `Spec:` y, si existe, la etiqueta
   `workflows-revisados` con el actor que la puso.
 - **Comentarios editados o borrados**: un workflow de la base (`issue_comment`, tipos `edited` y
-  `deleted`, permiso `actions: write` y nada más) vuelve a correr la última ejecución del check
-  `flujo` del HEAD ante **toda** edición o eliminación de un comentario en un PR, sin filtrar por su
-  contenido (una edición que quita el encabezado `flujo:` también cuenta). El check recalcula con
-  las partes que quedan y sus digests.
-  **La reevaluación queda pendiente hasta que la cumple una ejecución posterior a la edición**
-  (ronda 10): el check anota en su resumen el instante en que terminó de leer las partes
-  (`leido=<fecha ISO>`). El workflow de comentarios toma la fecha del evento de la edición y, si la
-  última ejecución del check del HEAD está en curso, **espera a que termine** y la vuelve a correr; no
-  termina hasta ver una ejecución **terminada** cuyo `leido` sea posterior a esa fecha. Sus
-  ejecuciones no se cancelan entre sí (`concurrency` por PR con `cancel-in-progress: false`), así
-  que dos ediciones seguidas dejan cada una su propia reevaluación. Si no puede confirmarlo (tiempo
-  agotado, error de la API), termina en **fallo**, visible en el PR, y el dueño no pasa el PR a
-  "listo" ni lo fusiona mientras haya un fallo de este workflow posterior al último verde del check.
-  `flujo pr listo` recalcula ese digest y solo saca el PR de borrador si el último check terminado
-  está en verde **y** su `entradas` coincide, no hay ningún intento `pendiente`, no queda ninguna
-  marca duradera de intento para ese PR y no hay ninguna ejecución del workflow de comentarios en
-  curso o fallida posterior a ese verde (FR-034b).
+  `deleted`, permisos `actions: write` y `statuses: write`, nada más) reacciona ante **toda**
+  edición o eliminación de un comentario en un PR, sin filtrar por su contenido (una edición que
+  quita el encabezado `flujo:` también cuenta):
+  1. **Primero invalida**: su primer paso, antes de cualquier otro, pone en el HEAD del PR el estado
+     de commit `flujo-vigente` en `pending`. El ruleset A exige `flujo` **y** `flujo-vigente`, y
+     solo el check `flujo` lo vuelve a `success` (con `statuses: write`) al terminar en verde una
+     evaluación que cumple el punto 3; si termina en rojo, lo pone en `failure`.
+  2. Después vuelve a correr la última ejecución del check `flujo` del HEAD; si está en curso,
+     espera a que termine y la vuelve a correr.
+  3. **La reevaluación se cumple con una ejecución que empezó a leer después del evento** (ronda 11,
+     hallazgo 5): el check anota en su resumen su identificador de ejecución e intento y el instante
+     en que **empezó** a leer las partes (`inicio_lectura=<fecha ISO>`), y el workflow no termina
+     hasta ver una ejecución terminada con `inicio_lectura` posterior a la fecha del evento. Sus
+     ejecuciones no se cancelan entre sí (`concurrency` por PR con `cancel-in-progress: false`).
+  Si algo falla **después** del paso 1, `flujo-vigente` queda en `pending` y GitHub no deja
+  fusionar. Lo que queda sin cerrar es un fallo **del propio paso 1** (la API no acepta el estado):
+  el workflow termina en fallo visible, el verde anterior sigue en pie, y es un **riesgo aceptado**
+  del piloto (spec, Assumptions) que T016 mide con un fallo controlado antes y después del paso 1;
+  si en esa prueba GitHub no bloquea en el segundo caso, R9 se rediseña antes de T060.
+  `flujo pr listo` recalcula el digest de `entradas` y solo saca el PR de borrador si el último
+  check terminado está en verde **y** su `entradas` coincide, `flujo-vigente` está en `success`,
+  no hay ningún intento `pendiente`, no queda ninguna marca duradera de intento para ese PR y no
+  hay ninguna ejecución del workflow de comentarios en curso o fallida posterior a ese verde
+  (FR-034b).
+- **Un HEAD por PR** (ronda 11, hallazgo 4): el estado de un check vive en el **SHA**, y la
+  evidencia se elige por **PR y SHA**. El check falla si otro PR abierto del repo tiene el mismo
+  HEAD (`GET /repos/{r}/commits/{sha}/pulls`), y `flujo pr abrir` se niega a abrir un PR cuyo HEAD
+  ya es el de otro PR abierto. T016 observa qué decide GitHub para cada uno de dos PR con el mismo
+  HEAD, uno con evidencia completa y otro sin ella, ya listos y aprobados; si el verde del primero
+  habilita al segundo aun con esta regla, R9 se rediseña antes de T060.
 - **Configuración por repositorio** (leída de la base): `rapido_produccion_exige_tdd`. En el repo
   del kit vale `true`: un rápido que toca producción **en cualquier commit** desde la base (rutas y
   secciones de cada commit, no solo del diff final) exige el recorrido TDD de FR-023 además de la

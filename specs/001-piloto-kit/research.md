@@ -29,7 +29,10 @@ agregó el digest esperado de cada parte en el índice, la reevaluación ante to
 eliminación de comentarios y el último intento de revisión en el cotejo del dueño. La ronda 10
 (`NO LISTO`, 3 bloqueantes, sobre `acf31ef`) agregó la reevaluación que no se pierde durante un
 recálculo, el cotejo de integridad publicado (`flujo:cotejo`) y la regla por papel del paso 9, la
-condición del nombre nuevo en R7 y la distinción entre versiones fijadas y observadas. La ronda 8
+condición del nombre nuevo en R7 y la distinción entre versiones fijadas y observadas. La ronda 11
+(`NO LISTO`, 4 bloqueantes, sobre `ac3b2d3`) agregó el control `flujo-vigente` que el workflow de
+comentarios invalida primero, un HEAD por PR, `inicio_lectura`, el cotejo leído dos veces con la
+comprobación de enlaces del dueño y la identificación del módulo en el rojo por nombre nuevo. La ronda 8
 (`NO LISTO`, 5 bloqueantes) llevó el detector de
 título y cuerpo al procedimiento manual, metió el contenido de las partes en `entradas` con un
 workflow para comentarios editados o borrados, fijó el último intento en la revisión del dueño,
@@ -144,7 +147,7 @@ evidencia del arranque).
 
 - **Decisión**: los despachos de Orca no admiten argumentos por agente, así que el corte va en la
   **configuración de usuario de `agentes`** (`C:\Users\agentes\.claude\settings.json`). El mecanismo
-  exacto se busca en la documentación oficial de Claude Code 2.1.333 y **se verifica en T036** con
+  exacto se busca en la documentación oficial de la versión de Claude Code fijada en T003 (2.1.333 al escribir esto) y **se verifica en T036** con
   un despacho real de Orca y su reintento: sus herramientas no incluyen `mcp__claude_ai_*`. Para los
   procesos que lanza `flujo`, además `--strict-mcp-config` sin `--mcp-config`.
 - **Por qué**: PREPARACION §3.1.7. Hoy la sesión del coordinador ve conectores (correo, archivos,
@@ -236,8 +239,12 @@ evidencia del arranque).
     `Flujo-Nombre-Nuevo: <modulo>[:<atributo>]`, y el juez exige, por análisis estático con `ast`
     (sin importar el candidato): que ese módulo o atributo **no esté definido** en el commit anterior
     al `test:` (ni como archivo del módulo ni como definición, asignación o import de nivel superior
-    del módulo); que el mensaje de la excepción **nombre** ese módulo o atributo (`No module named
-    '<m>'`, `cannot import name '<a>'`, `has no attribute '<a>'`); y que en el `feat:`/`fix:` exista.
+    del módulo); que el mensaje de la excepción identifique **el objeto declarado completo**, no
+    solo el nombre corto (ronda 11, hallazgo 3): solo se aceptan `No module named '<m>'`, `cannot
+    import name '<a>' from '<m>'` y `module '<m>' has no attribute '<a>'`, con `<m>` y `<a>`
+    exactamente los declarados; y que en el `feat:`/`fix:` exista. Un `AttributeError` sobre una
+    instancia o una clase (`'<Clase>' object has no attribute '<a>'`) no identifica el módulo de
+    origen y **no** sirve como rojo: ese test se escribe con una aserción de comportamiento.
     Sin el trailer, con un nombre que ya existía, o con una excepción sobre otro nombre (por ejemplo,
     `.strip()` sobre el `None` que devuelve una función existente), rechaza aunque coincidan el tipo y
     el fragmento. La misma lógica la usan `arranque.yml` (T004) y el ejecutor (T048);
@@ -316,9 +323,14 @@ evidencia del arranque).
   sobre `issue_comment` (`edited`, `deleted`; solo `actions: write`) vuelve a correr el check del
   HEAD ante **toda** edición o eliminación de un comentario en el PR, sin filtrar por contenido
   (rondas 8 y 9). Una edición que llega con el check ya corriendo no se pierde (ronda 10, hallazgo
-  1): el check anota `leido=<fecha>` al terminar de leer las partes, y el workflow espera y vuelve a
-  correrlo hasta ver una ejecución terminada con `leido` posterior a la edición; sus ejecuciones no
-  se cancelan entre sí, y si no lo confirma termina en fallo visible. `pr listo` comparte un candado
+  1, y ronda 11, hallazgos 2 y 5): el primer paso del workflow pone en `pending` el estado de commit
+  `flujo-vigente` del HEAD, que el ruleset A exige junto a `flujo` y que solo el check vuelve a
+  `success` tras una evaluación en verde; después espera y vuelve a correr el check hasta ver una
+  ejecución terminada cuyo `inicio_lectura` (cuando **empezó** a leer las partes) sea posterior a la
+  edición; sus ejecuciones no se cancelan entre sí. Un fallo después del primer paso deja el merge
+  bloqueado; un fallo del primer paso mismo es un riesgo aceptado que T016 mide. Como el estado vive
+  en el SHA, el check también falla si otro PR abierto tiene el mismo HEAD (ronda 11, hallazgo 4), y
+  T016 observa la decisión de GitHub para dos PR con el mismo HEAD. `pr listo` comparte un candado
   local con el inicio de un intento.
   Se prueba invocando `pr listo` entre el registro del pendiente y el recálculo (T065). El inicio de
   un intento deja una **marca duradera** en el perfil de `agentes` antes de pasar a borrador, y `pr
@@ -406,7 +418,9 @@ evidencia del arranque).
   dueño pasa los PR a "listo para revisar" con la regla por papel de PILOTO.md §0, paso 9 (rondas 8
   a 10): el informe es el último intento de revisión del HEAD, con veredicto admisible, sin
   pendientes e íntegro según un comentario `flujo:cotejo` del bot (bytes de cada parte contra su
-  digest esperado del índice, posterior a la última edición); en un PR de código, además, la
+  digest esperado del índice, leídas dos veces, último comentario del PR, y el dueño abre cada
+  enlace de parte justo antes de pasar a "listo" y de fusionar, porque un borrado no deja rastro);
+  en un PR de código, además, la
   evidencia que cita es el último intento de verificación, en verde e íntegra; un PR de spec no
   tiene verificación. Desde que se fusiona T061, lo hace `flujo pr listo`
   (ronda 6, hallazgo 7). El PR de andamiaje (fase 1) no tiene juez de arranque en su base: lo
@@ -442,8 +456,8 @@ evidencia del arranque).
 - **Hooks de Claude** (ronda 4, hallazgo 4; decisión del dueño del 2026-12-01): un hook del proyecto
   ejecuta comandos en Windows en cada acción permitida. Hay dos alternativas, a elegir en la tarea de
   verificación T017: **(A)** `allowManagedHooksOnly` en la configuración gestionada, con el hook de
-  estado de Orca (`orca-agent-hook.exe`) registrado ahí, solo si el ajuste existe en Claude Code
-  2.1.333 y Orca sigue mostrando el estado en todos los usuarios (el dueño usa ese hook en su
+  estado de Orca (`orca-agent-hook.exe`) registrado ahí, solo si el ajuste existe en la versión de Claude Code
+  fijada en T003 y Orca sigue mostrando el estado en todos los usuarios (el dueño usa ese hook en su
   usuario); **(B)** si no, una comprobación de los hooks **efectivos** que corra **antes de que Claude
   arranque** en el worktree y el usuario de **cada** despacho y reintento de Orca, y que impida
   arrancar ante un hook fuera de la lista aprobada (guardias y hook de Orca); más `contexto` pidiendo
