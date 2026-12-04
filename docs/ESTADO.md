@@ -1,10 +1,10 @@
 # Estado del kit y cómo retomar
 
-> Última actualización: 2026-12-01. Este archivo es el **punto de entrada para retomar el trabajo**: qué se hizo, dónde quedó y qué sigue. Se actualiza al cerrar cada sesión.
+> Última actualización: 2026-12-04. Este archivo es el **punto de entrada para retomar el trabajo**: qué se hizo, dónde quedó y qué sigue. Se actualiza al cerrar cada sesión.
 
 ## 1. En una frase
 
-El **diseño está cerrado** y aprobado por cuatro rondas de revisión independiente. **Todavía no hay código del kit.** Lo siguiente es terminar la preparación del paso 0 y empezar a construir el **piloto** ([PILOTO.md](PILOTO.md)).
+El **diseño está cerrado** y aprobado por cuatro rondas de revisión independiente. **Todavía no hay código del kit.** Está en curso la **parte B, punto 1**: la spec y el plan del piloto están en el **PR #8** (borrador, rama `001-piloto-kit`), en revisión de Codex por rondas sobre el HEAD del PR. Para el estado actual, la última ronda y el HEAD vigente, ver §3.B, punto 1; las cifras de rondas anteriores son historia.
 
 ## 2. Qué se hizo (2026-11-27 a 2026-11-29)
 
@@ -117,7 +117,17 @@ El orden exacto está en [PILOTO.md §1](PILOTO.md) y [DISENO-KIT §10, paso 0](
 
 ### B. Construcción del piloto (cuando digas "construye el piloto")
 
-1. **Spec del kit** con Spec Kit (Opus high) → revisión de Codex → la apruebas en su PR (puerta 1).
+1. **Spec del kit** con Spec Kit (Opus high) → revisión de Codex → la apruebas en su PR (puerta 1). 🔄 **En curso (2026-12-01):**
+   - Rama `001-piloto-kit`. Contiene: `specify init --here --integration claude --script ps` (`.specify/`, `.claude/skills/speckit-*`), la constitución del kit (`.specify/memory/constitution.md`, v1.0.0 propuesta), y en `specs/001-piloto-kit/`: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`, `tasks.md` (T001 a T085, en tres hitos H1 a H3), `checklists/requirements.md` y los informes de cada ronda en `revision/`. También cambios en `docs/PILOTO.md` (§0 procedimiento manual único, §3 ciclo con borrador), `docs/DISENO-KIT.md` (§7.1, §7.4, §8.3) y este archivo.
+   - **Decisiones tuyas del 2026-12-01** (sección "Clarifications" de la spec): el motor de contenedores lo usa solo un **intermediario local** con una cuenta dedicada `ejecutor`; spec y plan van en **un solo PR**; `allowManagedHooksOnly` **todavía no**, porque apagaría el hook de estado de Orca: las dos alternativas se eligen en la tarea **T017**.
+   - **Decisión del autor que puedes revertir:** el CI de GitHub es **informativo**; la puerta la decide la evidencia del ejecutor (FR-034).
+   - **PR #8** (https://github.com/Angelsit0/flujo-proyectos-kit/pull/8), en **borrador**, abierto por el bot el 2026-12-03 y asignado a ti. **El HEAD vigente es el del PR.**
+   - **Revisión de Codex (historia):** rondas 1 a 13 en `NO LISTO` (8, 7, 7, 6, 5, 5, 4, 5, 3, 3, 4, 4 y 4 bloqueantes), todas corregidas; cada informe está en `specs/001-piloto-kit/revision/` y publicado en el PR. Las rondas 9 a 13 se estancaron porque cada corrección agregaba un mecanismo con casos borde nuevos, casi todos sobre la integridad de comentarios del bot, que en v0.1 ya es un riesgo aceptado. **Tu decisión del 2026-12-04:** "funcional, seguro, escalable, con buena estructura, sin complicarlo", y llegar a algo estable. Desde ahí rige la **regla de corte** de [PILOTO.md §0](PILOTO.md). La ronda 14 (sobre `4730bec`) bajó a **1 bloqueante** (filtros de Git que podían correr código del proyecto en Windows; corregido en FR-046, T022, T030 y T033) y 3 menores, también corregidos.
+   - **Cómo pasas el PR a "listo" y lo fusionas** (es un PR de **spec**; [PILOTO.md §0, paso 9](PILOTO.md)): (1) el último intento de revisión del HEAD en el índice de la descripción dice `LISTO` o `LISTO CON CAMBIOS MENORES`, y no hay ningún intento `pendiente`; (2) el último comentario del PR es un `flujo:cotejo` que dice **integro** para ese HEAD; (3) abres cada enlace de parte del índice y lleva a un comentario del bot que empieza con `flujo:` y no muestra "edited"; (4) compruebas que el HEAD del PR es el SHA del informe; (5) lo pasas a "listo", lo apruebas en GitHub Mobile y lo fusionas en el navegador del celular en versión de escritorio (*bypass rules*), repitiendo (3) justo antes de fusionar.
+   - **Herramientas de la revisión** en `C:\Users\agentes\.flujo\trabajo\001-piloto-kit\`: `pr_bot.py` (`abrir`, `subir`, `iniciar`, `comentar`, `descartar`, `cotejar`; escanea con Gitleaks y sube el SHA exacto). Cada revisión empieza con `iniciar` (fila `pendiente`, PR en borrador) **antes** de entregar el encargo; `comentar` solo completa ese pendiente. Las cabeceras de cada ronda están en la misma carpeta (la última es la base de la siguiente). Commits del bot: `git -c user.name=flujo-bot-angelsit0[bot] -c user.email=5993500+flujo-bot-angelsit0[bot]@users.noreply.github.com -c core.hooksPath=<carpeta vacía> commit …`.
+   - **Claude Code se actualiza solo** en `agentes` (2.1.336 el 2026-12-04; la guardia `modo` se probó con 2.1.332 y el punto 9 con 2.1.333). Ese día la guardia siguió bloqueando el modo auto con la 2.1.336. Repetir a propósito los canarios 9(2) y 9(3), y decidir si se desactiva la actualización automática (`DISABLE_AUTOUPDATER=1`), queda en T003.
+   - **Pendiente para T064:** exigir el estado `flujo-vigente` en el ruleset A de cada repo, junto a `flujo`, **solo después** de comprobar en un PR de prueba que el juez de su base ya lo publica.
+   - **Tareas que te tocarán después:** T005 (iniciar sesión de Codex en el perfil dedicado del revisor), T017 (confirmar la alternativa de hooks), T032 y T055 (instalaciones desde `instalador`), T064 (activar "rama actualizada" en el ruleset A y desplegar el juez en `flujo-prueba`) y T065 (las pruebas de merge).
 2. **Guardias** con TDD y canarios con el agente real.
 3. **Lanzador** `flujo revisar`.
 4. Plantilla del perfil CLI y `flujo nuevo`.
@@ -127,10 +137,10 @@ El orden exacto está en [PILOTO.md §1](PILOTO.md) y [DISENO-KIT §10, paso 0](
 ## 4. Cómo retomar mañana
 
 1. **El punto 8 (8a, 8b y 8c) está hecho** (2026-12-01) y el punto 9 casi: faltan (5) y (6), y borrar el original de la clave del bot cuando todo esté verificado. *Para una futura actualización de la guardia:* cierra todas las sesiones de Claude, Codex y Orca de tu usuario, cierra sesión de Windows y entra como `instalador`; no hace falta ningún agente. Todo el trabajo del kit (coordinador, workers, reintentos) corre en `agentes`, y tu usuario queda solo para ti.
-2. Pídele: **"lee docs/ESTADO.md y sigamos"**. Si el punto 8 está instalado pero sin verificar, empieza por su verificación.
+2. Pídele: **"lee docs/ESTADO.md y sigamos"**. Lo siguiente es la revisión de Codex sobre el HEAD del PR en borrador de la spec (§3.B, punto 1), en el usuario `agentes`.
 3. Ten Docker Desktop abierto.
 
-**Cómo se lanzaron las revisiones**, por si hace falta otra ronda:
+**Cómo se lanza una revisión desde ahora:** con el **procedimiento manual único** de [PILOTO.md §0](PILOTO.md) (SID, `CODEX_HOME` dedicado, Gitleaks antes de enviar, encabezado de la sesión) hasta que exista `flujo revisar`. Los comandos de abajo son **históricos**, de las rondas del diseño:
 
 - **Codex** (solo lectura, con los documentos dentro del encargo):
 

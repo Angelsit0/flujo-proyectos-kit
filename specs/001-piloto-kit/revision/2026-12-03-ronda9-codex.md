@@ -1,0 +1,30 @@
+# Revisión de la spec del piloto, ronda 9 (Codex gpt-6.2-astra, high, solo lectura, sobre 9e1b95f)
+
+## Veredicto
+
+**NO LISTO** para aprobar la puerta 1 del PR #8 en `9e1b95fcfd49dbd194177cc898d8f8a7d1d279e2`.  
+El procedimiento ya escanea el título y el cuerpo, revisa el HEAD del borrador y exige TDD si cualquier commit de un rápido del kit toca producción.  
+Quedan dos defectos en la invalidación de partes editadas y uno en la selección del informe durante el arranque. Los tres pueden dejar pasar las pruebas previstas.  
+El dictamen cubre el material entregado. La inicialización generada de Spec Kit quedó fuera del encargo y el check actual es provisional.
+
+## Estado de los hallazgos abiertos
+
+| Nº | Estado | Comentario |
+|---|---|---|
+| R8-1 y R7-4. Título y cuerpo del PR | Resuelto | `PILOTO.md` §0.7 incluye creación, edición y actualización del índice. T005 y T012 aíslan el marcador en cada campo y exigen cero solicitudes a la API. |
+| R8-2. Parte perdida o editada después del verde | Resuelto en parte | FR-034b incluye el contenido recuperado en `entradas`. T065 borra una parte de un PR ya listo y exige el bloqueo real. Quedan dos casos de **edición** descritos abajo. |
+| R8-3. Pareja antigua durante el arranque | Resuelto | `PILOTO.md` §0.9, el supuesto «Arranque» y T043 cubren el caso planteado de dos verificaciones y una revisión. El caso inverso sigue abierto. |
+| R8-4 y R7-3. Producción deshecha en un rápido del kit | Resuelto | FR-052a, R9 y los contratos del intermediario y del check aplican FR-023 por las rutas y secciones de cada commit. T058 exige rechazar el historial cuyo diff final solo conserva documentación. |
+| R8-5. Revisión anterior al SHA que se aprueba | Resuelto | `PILOTO.md` §0.8 y `ESTADO.md` §3.B.1 sitúan la revisión después del push y de abrir el borrador. Este informe identifica el SHA facilitado. El dueño debe cotejarlo con el HEAD al aprobar. |
+| R8-6. Referencias operativas | Resuelto | R9 enumera `labeled` y `unlabeled`. `ESTADO.md` §3.B.1 atribuye a T064 la activación de «rama actualizada» y a T065 las pruebas. |
+| R7-5 y R6-7. Traspaso de Actions al ejecutor y salida de borrador | Resuelto | El supuesto «Arranque», R13 y la introducción de `tasks.md` distinguen la excepción del andamiaje, el cambio de procedencia en T057 y la entrada de `pr listo` al fusionar T061. |
+
+## Hallazgos nuevos y pendientes de cierre
+
+1. **Bloqueante · Una edición puede eliminar la señal que dispara la reevaluación.** `contracts/pr-y-check.md`, «Comentarios editados o borrados», y T060–T065. El workflow selecciona comentarios que llevan encabezado `flujo:`. Si una edición elimina ese encabezado de una parte enlazada, aplicar el filtro al cuerpo resultante descarta el evento. El PR puede seguir listo con el verde anterior. T058 prueba la decisión cuando el juez ya está corriendo. T065 prueba un borrado, que conserva el encabezado en el contenido del comentario eliminado. **Cambio propuesto.** Para `edited`, reconocer también el cuerpo anterior o identificar la parte por su ID. Otra opción es reevaluar ante toda edición o eliminación en un PR. Añadir a T065 una edición que quite el encabezado, con el PR ya listo y el índice intacto, y exigir que GitHub bloquee el merge.
+
+2. **Bloqueante · El check puede emitir otro verde para un informe cuyo texto cambió.** FR-034b y `contracts/pr-y-check.md`, «Descripción del PR» y «Salida». El índice conserva enlaces. `entradas` incorpora el digest de los bytes recuperados en cada evaluación. Si se pierde un párrafo de hallazgos de una revisión y se conservan el encabezado, el veredicto y la referencia a la evidencia, el check puede calcular otro `entradas` válido. El informe carece de un digest esperado con el que detectar la pérdida. El digest de evidencia que cita el informe autentica otro contenido. El negativo genérico de T058 puede pasar probando una alteración de `evidencia.json`, que sí tiene digest de referencia. **Cambio propuesto.** Al marcar el intento `completo`, guardar en el índice el digest del informe íntegro o el de cada parte publicada. Comprobarlo al releer los comentarios. En T058 y T065, modificar solo el texto de un hallazgo en una revisión válida y exigir rojo hasta publicar una revisión nueva.
+
+3. **Bloqueante · Durante el arranque se puede elegir un informe favorable anterior a la última revisión.** `PILOTO.md` §0.9, supuesto «Arranque», `contracts/pr-y-check.md`, «Durante el arranque», y T043. Para un mismo HEAD puede haber una sola verificación verde y dos revisiones completas que la citan. Si la primera dice `listo` y la segunda `no-listo`, la primera todavía satisface los cotejos manuales escritos. La verificación es la última, el digest coincide y no hay pendientes. T043 prueba dos verificaciones con una sola revisión. T058 prueba la selección por papel cuando ya decide el check definitivo. **Cambio propuesto.** Antes de T061, pedir al dueño que seleccione también el **último intento de revisión del HEAD**, compruebe que su veredicto es admisible y, en código, contraste su referencia con la última verificación verde. Añadir a T043 las dos revisiones opuestas de la misma evidencia y exigir que el PR permanezca en borrador.
+
+4. **Importante · El proyecto generado puede heredar del repo de prueba el workflow que debería entregar la plantilla.** T060/T061 crean `flujo.yml` y `flujo-comentarios.yml`. T072 describe el juez de la plantilla como «`flujo.yml` y su lógica». T078 valida el primer PR en `flujo-prueba`, donde T064/T065 ya tuvieron que desplegar la reacción a comentarios. Un archivo presente en esa base puede ocultar su ausencia en la carpeta que produjo `flujo nuevo`. **Cambio propuesto.** Nombrar ambos workflows en T064 y T072. En el proyecto recién generado, antes del push de T078, comprobar que contiene ambos archivos y la lógica aprobada que invocan.

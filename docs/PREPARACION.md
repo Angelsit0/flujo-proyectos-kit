@@ -51,7 +51,7 @@ La ronda 4 dio el diseño por **listo con cambios menores** (aplicados). Estos p
 
 1. **Evidencia en la puerta 2:** `flujo revisar` y `flujo verificar` publican su salida completa en el PR, ligada al SHA, sin resúmenes del coordinador.
 2. **TDD sin atajos:** en el commit verde pasan **los mismos tests** (por *node id*) que fallaron en rojo, y no baja el número de tests recogidos. `conftest.py`, `[tool.pytest]`, `pytest.ini`, `setup.cfg` y `tox.ini` cuentan como tests.
-3. **Un solo check obligatorio** (`flujo`) que siempre corre y decide qué aplica: spec, código o carril rápido.
+3. **Un solo check que decide** (`flujo`), que siempre corre y decide qué aplica: spec, código o carril rápido. El ruleset A exige dos controles, `flujo` y el estado `flujo-vigente` (lo invalida el workflow de comentarios y solo lo restablece `flujo`; spec del piloto, FR-032), este último recién cuando el juez de la base ya lo publica (T064).
 4. **Ejecutor Docker:** usuario no root, `--cap-drop ALL`, `no-new-privileges`, red solo para instalar desde el lockfile y `--network none` en los tests, imagen fijada por digest.
 5. **SHA nuevo con el mismo diff** (un rebase): GitHub conserva la aprobación, así que `flujo` compara el SHA de la evidencia con el HEAD del PR y, si no coinciden, repite ejecutor y revisión.
 6. **Puerta 1 antes de despachar:** `flujo probar` se niega a correr si el commit de la spec no está en `origin/main`.

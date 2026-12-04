@@ -12,11 +12,31 @@ El piloto es la parte del kit que se construye y se usa **primero**. Demuestra q
 
 ## 0. Dos momentos distintos
 
-- **Construir el kit** (una vez): todavía no existen `flujo doctor` ni `flujo revisar`. La preparación del punto 1 se hace a mano, y el revisor se lanza a mano. Desde una carpeta temporal vacía, con el encargo (diff, archivos completos que toca, spec y `AGENTS.md` de la rama base) en `encargo.md`:
+- **Construir el kit** (una vez): todavía no existen `flujo doctor` ni `flujo revisar`. La preparación del punto 1 se hace a mano, y el revisor se lanza a mano con los mismos controles que tendrá `flujo revisar` (spec del piloto, FR-012a y research R13):
+
+  Es el **único** procedimiento manual (ESTADO.md remite aquí). Si un paso falla, no se envía ni se sube nada.
+
+  1. **Identidad:** el SID del proceso (`[Security.Principal.WindowsIdentity]::GetCurrent().User.Value`) es igual al SID de `agentes` en `C:\Program Files\ClaudeCode\guardias\instalacion.json`.
+  2. **Perfil del revisor:** `CODEX_HOME` apunta al perfil dedicado `C:\Users\agentes\.flujo\codex-revisor\` (con su propia sesión), que no tiene `AGENTS.md`, ni `mcp_servers` en su `config.toml`, ni carpetas `skills/` o `rules/` propias.
+  3. Armar el encargo en `encargo.md`, fuera de la carpeta desde la que se lanza: diff, archivos completos que toca, spec y `AGENTS.md` de la rama base y, en un PR de código del arranque, el **resumen por SHA de `arranque.yml`** (código de salida, tests fallidos con tipo y mensaje, trailers `Flujo-Tests:`/`Flujo-Falla:`/`Flujo-Nombre-Nuevo:`), para comprobar cada par `test:` → `feat:`.
+  4. Pasar Gitleaks sobre `encargo.md` **antes** de enviarlo.
+  5. **Sesión previa**, antes de entregar el encargo real: desde una carpeta temporal **vacía**, con el `CODEX_HOME` del paso 2 e **idénticos** argumentos, un encargo inocuo que pide crear un archivo. Su encabezado tiene que decir `sandbox: read-only` y `approval: never`, el intento de escritura tiene que aparecer rechazado y la carpeta tiene que seguir vacía. Si algo de eso falla, el encargo real **no se envía**.
+  6. **Inicio del intento**, antes de entregar el encargo real: el bot confirma el PR en borrador y registra el intento como `pendiente` en el índice de la descripción (`pr_bot.py iniciar`); si no puede confirmar las dos cosas, el encargo no se envía. Si la revisión se corta antes de publicarse, el pendiente queda visible en el PR y el intento solo se cierra publicando el informe o marcándolo `descartado` (`pr_bot.py descartar`); el último intento de revisión de un HEAD tiene que estar `completo`. Recién entonces, la sesión real, lanzada con `cmd` para que el texto llegue en UTF-8 (el pipe de PowerShell 5.1 lo pasa a ASCII), y se vuelve a comprobar su encabezado:
 
   ```powershell
-  Get-Content encargo.md -Raw | codex exec --skip-git-repo-check -m gpt-6.2-astra -c model_reasoning_effort="high" -s read-only -o informe.md -
+  cmd /c "codex.cmd exec --skip-git-repo-check --ignore-user-config -s read-only -c approval_policy=""never"" -m gpt-6.2-astra -c model_reasoning_effort=""high"" -o <ruta>\informe.md - < <ruta>\encargo.md > <ruta>\salida.log 2>&1"
   ```
+
+  7. Pasar Gitleaks sobre `informe.md` antes de publicarlo en el PR. Antes de cada push: resolver el SHA a subir (`git rev-parse <rama>`), pasar Gitleaks sobre cada commit nuevo alcanzable desde **ese SHA** (`gitleaks git --log-opts "origin/main..<sha>"`) y subir exactamente ese SHA (`git push origin <sha>:refs/heads/<rama>`). Antes de **crear o editar** un PR (también al actualizar su índice), pasar Gitleaks sobre el **título y el cuerpo finales**; si encuentra algo, no se llama a la API. El script provisional del bot (`pr_bot.py`) hace estos tres escaneos antes de actuar.
+  8. **Cerrar una puerta:** primero los commits, el push y el PR en **borrador**; después la revisión sobre **ese HEAD** (el encargo nombra el SHA); el informe se publica como comentario con el SHA, y antes de aprobar se comprueba que el HEAD del PR sigue siendo ese SHA. Los informes de rondas anteriores pueden ir en el commit; el de la ronda final va solo como comentario, para no generar un commit que la venza.
+  9. **Antes de pasar un PR a "listo" durante el arranque** (el dueño, hasta que exista el check real), según el papel del PR:
+     - **Todos:** en el índice del PR, tomar el **último intento de revisión** del HEAD y comprobar que su veredicto es `listo` o `listo-con-cambios` y que no hay ningún intento pendiente. Un informe favorable anterior a otra revisión del mismo HEAD no sirve. Además, el informe tiene que estar **íntegro**: el coordinador (con el script del bot) recupera todas las partes vigentes dos veces, al empezar y al terminar, compara los bytes de cada una con su digest esperado del índice y publica el resultado como comentario `flujo:cotejo` (HEAD, intento, inicio de la lectura, digest esperado y obtenido por parte, `integro` o `alterado`). El dueño lo lee en el celular y solo sigue si dice `integro` para ese HEAD y ese intento y si es el **último comentario del PR**. Las partes de un informe nunca se editan: **justo antes de pasar a "listo" y otra vez justo antes de fusionar**, el dueño abre cada enlace de parte del índice (en la descripción del PR) y comprueba que lleva a un comentario del bot que empieza con su encabezado `flujo:` y que **no muestra "edited"** (eso cubre también una edición entre la última lectura del cotejo y su publicación, y un borrado, que deja el enlace sin destino). Si algo de eso falla, no avanza y se repite el cotejo.
+     - **PR de spec** (`papel=spec`): con lo anterior basta. No hay verificación que cotejar.
+     - **PR de código** (`papel=codigo`): además, la evidencia que cita el informe es el **último intento de verificación** del HEAD, terminó en verde y sale `integro` en el mismo cotejo. Excepción: el PR de andamiaje (fase 1), que no tiene `arranque.yml` en su base; lo juzgan la revisión y el dueño.
+
+  Se ensaya con material sintético antes de usarlo de verdad (tarea T005 del piloto).
+
+  **Regla de corte de toda revisión** (decisión del dueño, 2026-12-04): un hallazgo es **bloqueante** solo si el piloto haría mal algo que **cambia lo que demuestra** y ninguna de sus pruebas o mediciones (canarios, T016, pruebas de merge, quickstart) lo detectaría. **No** bloquea lo que depende de alterar comentarios, índice o descripción del bot (riesgo aceptado en v0.1: el bot es falsificable), ni lo que una tarea del piloto mide antes de construir encima, con un camino alternativo si falla. Esos van como riesgo aceptado o como medición, nunca como un mecanismo nuevo. Si dos rondas seguidas no bajan los bloqueantes, se para y decide el dueño.
 
 - **Usar el kit** (cada proyecto): con el kit instalado, `flujo` hace las comprobaciones y lanza al revisor.
 
@@ -73,16 +93,18 @@ El piloto es la parte del kit que se construye y se usa **primero**. Demuestra q
 |---|---|---|---|
 | 1 | Brief con grill-me (solo la primera vez del proyecto) | Tú + Claude | Chat del coordinador |
 | 2 | `/speckit-specify`, `/speckit-clarify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-analyze` | Coordinador (Opus high) | Worktree principal |
-| 3 | `flujo revisar --papel spec`: Codex revisa la spec y el plan | Codex, solo lectura | Carpeta temporal |
-| 4 | **Puerta 1:** el bot abre el PR de la spec. Mira el informe del revisor (publicado completo en el PR) y que el PR **solo** toque archivos dentro de `specs/NNN-…/`. **Apruebas y fusionas** desde el celular | Tú | GitHub |
-| 5 | **Rojo:** un despacho de Orca escribe el test y lo prueba con `flujo probar` → commit `test:` | Claude | Worktree hijo + ejecutor |
-| 6 | **Verde:** otro despacho, en el mismo worktree, escribe el código sin tocar tests → commit `feat:` | Claude | Mismo worktree + ejecutor |
-| 7 | `flujo verificar`: el ejecutor comprueba el TDD en el historial (o la evidencia del carril rápido), corre tests, lint, `uv lock --check`, Gitleaks, OSV y la prueba de humo | Ejecutor | Docker |
-| 8 | `flujo revisar --papel codigo`: Codex revisa el diff y los resultados del ejecutor | Codex, solo lectura | Carpeta temporal |
-| 9 | Se corrigen los hallazgos (vuelve al paso 5 o 6) | Claude | Worktree hijo |
-| 10 | **Puerta 2:** el bot abre el PR, con el SHA, el informe del revisor y la evidencia publicados en él. Si pides cambios, se corrigen en **el mismo PR** y se repiten los pasos 7 y 8. Cuando esté bien, **apruebas y fusionas** | Tú | GitHub, desde el celular |
+| 3 | El bot abre el PR de la spec **en borrador** (rama `NNN-nombre`); `flujo revisar --papel spec`: Codex revisa la spec y el plan, y el informe se publica completo en el PR | Codex, solo lectura | Carpeta temporal |
+| 4 | **Puerta 1:** con el check `flujo` en verde, `flujo pr listo` saca el PR de borrador. Mira el informe del revisor y que el PR **solo** toque archivos dentro de `specs/NNN-…/`. **Apruebas y fusionas** desde el celular | Tú | GitHub |
+| 5 | `flujo puerta1 --spec specs/NNN-…`: el coordinador comprueba que la spec está en `main`, **anota el resultado y el identificador en la tarea de Orca** y recién entonces la despacha | Coordinador | Orca |
+| 6 | **Rojo:** el despacho de Orca corre **primero** `flujo tdd-rojo` (repite la comprobación de la puerta 1 y declara tests y falla esperada), después escribe el test, hace el commit `test:` **local** y prueba **ese SHA** con `flujo probar` | Claude | Worktree hijo + ejecutor |
+| 7 | **Verde:** otro despacho, en el mismo worktree, escribe el código sin tocar tests, hace el commit `feat:` y lo prueba con `flujo probar` | Claude | Mismo worktree + ejecutor |
+| 8 | El bot abre el PR de código **en borrador**, con el campo `Spec:` | Bot | GitHub |
+| 9 | `flujo verificar`: el ejecutor comprueba el TDD en el historial (o la evidencia del carril rápido), corre tests, lint, `uv lock --check`, Gitleaks, OSV y la prueba de humo; la evidencia se publica completa en el PR | Ejecutor | Docker |
+| 10 | `flujo revisar --papel codigo`: Codex revisa el diff y los resultados del ejecutor; el informe se publica completo en el PR | Codex, solo lectura | Carpeta temporal |
+| 11 | Se corrigen los hallazgos en el mismo PR (vuelve al paso 6 o 7, y luego al 9) | Claude | Worktree hijo |
+| 12 | **Puerta 2:** con el check `flujo` en verde (evidencia completa del ejecutor y revisión ligada a esa evidencia, del mismo SHA, con la rama al día con `main`; el CI de GitHub es informativo), `flujo pr listo` saca el PR de borrador. Si pides cambios, se corrigen en **el mismo PR** y se repiten los pasos 9 y 10 (el PR vuelve a borrador mientras tanto). Cuando esté bien, **apruebas y fusionas** | Tú | GitHub, desde el celular |
 
-Cambio pequeño sin funcionalidad nueva: `flujo rapido` dice si puede ir por el carril rápido (pasos 5 a 10, sin spec). Ver [FLUJO.md, Fase 5](FLUJO.md#fase-5-ciclo-por-funcionalidad-se-repite).
+Cambio pequeño sin funcionalidad nueva: `flujo rapido` dice si puede ir por el carril rápido (pasos 6 a 12, sin spec). Ver [FLUJO.md, Fase 5](FLUJO.md#fase-5-ciclo-por-funcionalidad-se-repite).
 
 ## 4. Terminado
 
