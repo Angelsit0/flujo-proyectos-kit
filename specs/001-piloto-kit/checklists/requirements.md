@@ -111,4 +111,11 @@
     lectura) y 1 menor (versiones operativas). Corregidos con FR-032, FR-034b, el supuesto del
     riesgo aceptado, PILOTO.md §0 paso 9, la constitución II, research (R5, R7, R9, R13, hooks),
     contratos (CLI y check) y tareas (T004, T014, T016, T017, T036, T043, T047, T060, T064, T065).
-15. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.
+15. **Ronda 12 de Codex (2026-12-04, `NO LISTO`, sobre `4eda572`)**: los hallazgos de la ronda 11
+    resueltos salvo el 2 en parte; 4 bloqueantes (parte editada entre la última lectura y el cotejo,
+    intento manual interrumpido invisible, evaluación vieja que restablece el verde, dos aserciones
+    con el mismo mensaje), 1 importante (orden de `flujo-vigente` en T064) y 1 menor (permisos y
+    "dos controles" en las guías). Corregidos con FR-034b, PILOTO.md §0 pasos 6 y 9, la constitución
+    II, research (R7, R9), contratos (CLI y check), DISENO-KIT §8.3, PREPARACION §3.1 y tareas (T004,
+    T016, T043, T047, T060, T064, T065).
+16. Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`.

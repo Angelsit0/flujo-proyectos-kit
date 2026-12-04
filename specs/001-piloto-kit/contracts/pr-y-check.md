@@ -63,11 +63,16 @@ código, como datos. Antes de publicar, el contenido pasa el detector de secreto
     vigentes **dos veces** (al empezar y al terminar; si difieren, `alterado`), compara los bytes de
     cada una con su digest esperado del índice y publica el resultado en un comentario
     `flujo:cotejo` (HEAD, intento, inicio de la lectura, digest esperado y obtenido por parte,
-    `integro` o `alterado`). El cotejo solo vale si es el **último comentario del PR** y ningún
-    comentario muestra una edición posterior a su inicio. Como un borrado no deja rastro visible, el
+    `integro` o `alterado`; una parte con `updated_at` distinto de `created_at` es `alterado`). El
+    cotejo solo vale si es el **último comentario del PR**. Las partes nunca se editan, así que el
     dueño, **justo antes de pasar a "listo" y otra vez justo antes de fusionar**, abre cada enlace de
-    parte del índice y comprueba que lleva a un comentario del bot con su encabezado `flujo:`; si
-    alguno no abre, no avanza y se repite el cotejo.
+    parte del índice y comprueba que lleva a un comentario del bot con su encabezado `flujo:` y sin
+    la marca "edited" (cubre una edición entre la última lectura y la publicación del cotejo, y un
+    borrado); si algo falla, no avanza y se repite el cotejo.
+  - **Inicio del intento manual:** antes de entregar el encargo real, el bot confirma el borrador y
+    registra la fila `pendiente` (FR-034b); si la revisión se corta, el pendiente queda visible, y el
+    intento solo se cierra con el informe publicado o marcándolo `descartado`. El último intento de
+    revisión del HEAD tiene que estar `completo`.
   - **`spec`:** nada más. Un PR de spec no produce verificación (no hay `evidencia_id`).
   - **`codigo`:** además, la evidencia que cita el informe (identificador, digest, procedencia) es
     el **último intento de verificación** del HEAD, en verde, y también está íntegra en el cotejo.
@@ -122,9 +127,17 @@ conjunto incompleto → el check falla.
   edición o eliminación de un comentario en un PR, sin filtrar por su contenido (una edición que
   quita el encabezado `flujo:` también cuenta):
   1. **Primero invalida**: su primer paso, antes de cualquier otro, pone en el HEAD del PR el estado
-     de commit `flujo-vigente` en `pending`. El ruleset A exige `flujo` **y** `flujo-vigente`, y
-     solo el check `flujo` lo vuelve a `success` (con `statuses: write`) al terminar en verde una
-     evaluación que cumple el punto 3; si termina en rojo, lo pone en `failure`.
+     de commit `flujo-vigente` en `pending`, con la fecha del evento en la descripción
+     (`invalidado=<fecha ISO>`). El ruleset A exige `flujo` **y** `flujo-vigente`, y solo el check
+     `flujo` lo vuelve a `success` (con `statuses: write`) al terminar en verde; si termina en rojo,
+     lo pone en `failure`.
+     **Una evaluación vieja no restablece el verde** (ronda 12, hallazgo 3): antes de publicar
+     `success`, el check lee los estados `flujo-vigente` del HEAD y no lo publica si hay alguna
+     invalidación con `invalidado` posterior a su `inicio_lectura`; después de publicarlo, vuelve a
+     leerlos y, si apareció una invalidación así antes de su `success`, publica otra vez `pending`
+     con esa misma fecha. La ventana que queda (entre ese `success` y su corrección, del orden de
+     una llamada a la API) la mide T016 con el PR listo y aprobado; si GitHub llega a admitir el
+     merge en ella, R9 se rediseña antes de T060.
   2. Después vuelve a correr la última ejecución del check `flujo` del HEAD; si está en curso,
      espera a que termine y la vuelve a correr.
   3. **La reevaluación se cumple con una ejecución que empezó a leer después del evento** (ronda 11,

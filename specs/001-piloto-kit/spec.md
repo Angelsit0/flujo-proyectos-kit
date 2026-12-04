@@ -541,7 +541,8 @@ marcadas y sus registros guardados.
   veredicto, o pierda el encabezado), el check falla y el merge queda bloqueado aunque el PR ya
   estuviera listo, hasta que se publique un intento nuevo. Lo primero que hace ese workflow es poner
   en `pending` un segundo control obligatorio del ruleset A (`flujo-vigente`), que solo el check
-  devuelve a verde; y la reevaluación queda **pendiente hasta que la cumpla una ejecución del check
+  devuelve a verde, y nunca una evaluación que empezó a leer antes de la última invalidación; y la
+  reevaluación queda **pendiente hasta que la cumpla una ejecución del check
   que empezó a leer las partes después de la edición**: si el check está corriendo cuando llega la
   edición, el workflow espera a que termine y lo vuelve a correr. Un fallo posterior a ese primer
   paso deja el merge bloqueado; un fallo del primer paso es un riesgo aceptado (ver Assumptions). El

@@ -72,7 +72,8 @@ registro operativo contra ese SHA.
   aceptado; dos módulos con el mismo nombre de atributo, el rojo declara `modulo_a:procesar` pero
   falla en `modulo_b.procesar` y el verde arregla esa consulta e introduce el declarado → rechazo, y
   un `'<Clase>' object has no attribute` → rechazo (condición del nombre nuevo de research R7, la
-  misma que el ejecutor); un test que imprime un
+  misma que el ejecutor); dos aserciones del mismo test con idéntico tipo y mensaje y la falla en la
+  anterior a la línea declarada en `Flujo-Falla:` → rechazo (punto de la aserción de R7); un test que imprime un
   marcador sintético → el marcador no aparece en el log, el resumen ni el artefacto; un PR que
   **cambia `arranque.yml` o su lógica** para aceptar el test omitido → el artefacto que recibe el
   revisor trae el rechazo de la versión de la base
@@ -134,7 +135,9 @@ registro operativo contra ese SHA.
   y el **estado `flujo-vigente`**: que un workflow de `issue_comment` con `statuses: write` puede
   ponerlo en `pending` en el HEAD del PR, que el ruleset lo consume junto a `flujo`, y un **fallo
   controlado** del workflow de comentarios antes y después de ese paso con el PR listo y aprobado
-  (después → GitHub rechaza el merge). Registro en `docs/piloto/check-asociacion-<fecha>.md`
+  (después → GitHub rechaza el merge); y una **evaluación vieja** del check en curso que ya leyó las
+  partes cuando otra edición invalida `flujo-vigente`, con la evaluación nueva retenida y el PR listo
+  y aprobado → justo después de que termine la vieja, GitHub sigue rechazando el merge. Registro en `docs/piloto/check-asociacion-<fecha>.md`
   **antes** de T060; si cambia R8 o R9, PR de puerta 1
 
 **Checkpoint**: `flujo pr abrir` abre un PR real del kit como el bot, en borrador y asignado.
@@ -240,13 +243,18 @@ PR B (registro operativo, después de instalar):
   script del repo y un commit con un hook marcador: rechazados antes de arrancar o el hook no
   corre); registro en `docs/piloto/canarios-revisor-<fecha>.md`
 - [ ] T043 [US2] Primera revisión real con `flujo revisar` sobre un PR del kit; en ese PR, ensayar el
-  paso 9 de PILOTO.md §0 (dueño, antes de T061) en dos casos: dos verificaciones del mismo SHA y una
+  paso 9 de PILOTO.md §0 (dueño, antes de T061) en estos casos: dos verificaciones del mismo SHA y una
   sola revisión (el informe no cita la última verificación), una verificación verde con dos
   revisiones opuestas (`listo` primero, `no-listo` después), y el último informe favorable con
   **solo el texto de un hallazgo alterado** después de publicarlo (encabezado, veredicto y evidencia
   citada intactos) → el `flujo:cotejo` dice `alterado`, y un `flujo:cotejo` **íntegro publicado
   primero** al que le sigue el **borrado de una parte** sin tocar el índice → el enlace de esa parte
-  ya no abre en la comprobación del dueño; en los cuatro, el dueño no pasa el PR a "listo" y el PR
+  ya no abre en la comprobación del dueño, y una parte **editada entre la última lectura del cotejo y
+  su publicación** (enlace y encabezado intactos) → la parte muestra "edited" y el dueño descarta
+  el cotejo; y un intento iniciado (`pendiente` en el índice) que se **corta antes de obtener
+  `informe.md`**, partiendo de un cotejo favorable previo del mismo HEAD → el pendiente se ve en el
+  celular y el dueño no avanza hasta que se publica, o se marca `descartado` y un intento nuevo
+  termina; en los seis, el dueño no pasa el PR a "listo" y el PR
   sigue en borrador. Además, un PR de spec sin verificación con su último informe
   íntegro y favorable → el dueño puede pasarlo a "listo" (control positivo de la regla por papel)
 
@@ -280,7 +288,9 @@ PR A (componente):
   tipo y mensaje coincidentes sobre un nombre que ya existía en el commit anterior (rechazado) y sin
   el trailer `Flujo-Nombre-Nuevo:` (rechazado); dos módulos con el mismo nombre de atributo, con la
   excepción originada en el no declarado y un verde que introduce el declarado (rechazado);
-  `AttributeError` sobre una instancia o una clase (rechazado); control positivo: el rojo declara un módulo y,
+  `AttributeError` sobre una instancia o una clase (rechazado); dos aserciones del mismo *node id*
+  con idéntico tipo y mensaje, con la falla en la **anterior** a la línea declarada (rechazado) y en
+  la declarada (aceptado); `Flujo-Falla:` sin `@ <archivo>:<línea>` (rechazado); control positivo: el rojo declara un módulo y,
   aparte, un atributo nuevos y el `feat:` los introduce (aceptado); `refactor:` que cambia tests →
   aviso), en `tests/e2e/tdd/`
 - [ ] T048 [US3] `ejecutor/dentro/` (análisis TDD del historial y pasos de verificación)
@@ -353,9 +363,12 @@ PR A (componente):
   intermediario y `flujo rapido`), y la configuración por repositorio que lee el check
   (`.flujo/check.json`; en el repo del kit, `rapido_produccion_exige_tdd: true`)
 - [ ] T060 [US4] Test de forma de `.github/workflows/flujo.yml` (`pull_request_target` con sus tipos,
-  checkout solo de la base, permisos de lectura, acciones por SHA, sin consumir el CI) y de
+  checkout solo de la base, permisos de lectura más `statuses: write` solo para `flujo-vigente`, que
+  no publica `success` si hay una invalidación posterior a su `inicio_lectura` y lo comprueba antes
+  y después de publicar, acciones por SHA, sin consumir el CI) y de
   `.github/workflows/flujo-comentarios.yml` (`issue_comment` `edited`/`deleted`, solo `actions:
-  write` y `statuses: write`; su **primer paso** pone `flujo-vigente` en `pending` en el HEAD;
+  write` y `statuses: write`; su **primer paso** pone `flujo-vigente` en `pending` en el HEAD, con
+  `invalidado=`;
   después vuelve a correr el check del HEAD ante toda edición o eliminación de un comentario en un
   PR, sin filtrar por contenido; `concurrency` por PR sin cancelar; espera a que termine una
   ejecución en curso y no termina hasta ver una ejecución terminada con `inicio_lectura` posterior
@@ -373,10 +386,13 @@ PR B (despliegue y registro operativo):
 
 - [ ] T064 [US4] (dueño) Reinstalar la parte protegida con `rapido.py` (el intermediario empieza a
   aceptar el carril rápido); activar en el ruleset A de los dos repos "rama actualizada antes de
-  fusionar" (FR-034c) y exigir el estado `flujo-vigente` junto a `flujo` (FR-032); y **desplegar en `flujo-prueba`**, con un PR del bot, el juez (los workflows
+  fusionar" (FR-034c); **desplegar en `flujo-prueba`**, con un PR del bot y bajo las reglas vigentes, el juez (los workflows
   `flujo.yml` y `flujo-comentarios.yml` y su lógica, al SHA de T061) y un **proyecto Python mínimo** con `pyproject.toml`,
   `uv.lock` y un test cuyo resultado se controla, para que el ejecutor tenga qué verificar.
-  Registrar el SHA fusionado de esa base
+  Registrar el SHA fusionado de esa base. **Recién después**, por repositorio (el del kit con el juez
+  de T061 ya en `main`, y `flujo-prueba` con este despliegue): comprobar en un PR de prueba que el
+  juez de la base publica `flujo-vigente` en el HEAD y, entonces, exigirlo en el ruleset A junto a
+  `flujo` (FR-032), registrando esa secuencia (SHA de la base, PR de prueba, fecha de la regla)
 - [ ] T065 [US4] (dueño) Pruebas de merge en `flujo-prueba` sobre esa base (1, 2, 3, 4, 4b con
   resultado por superficie, 5, 6, check fallido, check ausente, reaprobación, workflow homónimo,
   rebase con el mismo diff; **base cambiada**: PR verde y aprobado, la spec cambia en `main` →
@@ -403,7 +419,8 @@ PR B (despliegue y registro operativo):
   mantiene bloqueado el merge y `pr listo` lo rechaza; **dos PR con el mismo HEAD**, uno con
   evidencia completa y otro sin ella → el check falla en los dos y GitHub no fusiona ninguno;
   **fallo del workflow de comentarios después de invalidar** (con el PR listo y aprobado, una parte
-  cambia y el recálculo se impide) → GitHub rechaza el merge; **un rápido de texto** de punta a punta,
+  cambia y el recálculo se impide) → GitHub rechaza el merge; **evaluación vieja que termina después
+  de una invalidación** (con la nueva retenida) → GitHub sigue rechazando el merge; **un rápido de texto** de punta a punta,
   sin par TDD, con las dos salidas de humo en la evidencia → se fusiona; **un fallo aislado por paso** (lint, tipos, lock, OSV y humo sobre PR reales;
   Gitleaks con un candidato **local** y un marcador sintético contra el servicio instalado, porque el
   detector frena ese push) con el resto en verde → evidencia roja, y el merge realmente bloqueado

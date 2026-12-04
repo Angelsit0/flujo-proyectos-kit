@@ -32,7 +32,7 @@ recálculo, el cotejo de integridad publicado (`flujo:cotejo`) y la regla por pa
 condición del nombre nuevo en R7 y la distinción entre versiones fijadas y observadas. La ronda 11
 (`NO LISTO`, 4 bloqueantes, sobre `ac3b2d3`) agregó el control `flujo-vigente` que el workflow de
 comentarios invalida primero, un HEAD por PR, `inicio_lectura`, el cotejo leído dos veces con la
-comprobación de enlaces del dueño y la identificación del módulo en el rojo por nombre nuevo. La ronda 8
+comprobación de enlaces del dueño y la identificación del módulo en el rojo por nombre nuevo. La ronda 12 (`NO LISTO`, 4 bloqueantes, sobre `4eda572`) agregó el inicio del intento manual antes del encargo, la marca "edited" en la comprobación del dueño, `invalidado=` contra `inicio_lectura` para que una evaluación vieja no restablezca `flujo-vigente`, y el archivo y la línea de la aserción en `Flujo-Falla:`. La ronda 8
 (`NO LISTO`, 5 bloqueantes) llevó el detector de
 título y cuerpo al procedimiento manual, metió el contenido de las partes en `entradas` con un
 workflow para comentarios editados o borrados, fijó el último intento en la revisión del dueño,
@@ -234,6 +234,12 @@ evidencia del arranque).
   - en el SHA del `test:`, pytest con `--junitxml` sale con 1 y cada *node id* declarado aparece como
     `failure` (falla en el cuerpo, no `error` de preparación) con el tipo declarado **y** el
     fragmento en su mensaje; una falla en otra aserción del mismo test no lo contiene y rechaza;
+  - **punto de la aserción** (ronda 12, hallazgo 4): `Flujo-Falla:` declara además dónde está la
+    aserción de comportamiento (`<tipo>: <fragmento> @ <archivo>:<línea>`, en el SHA del `test:`), y
+    el juez exige que el último marco del traceback de la falla dentro de los archivos de test (del
+    texto de `failure` del JUnit, con `--tb=long`) sea **ese archivo y esa línea**. Si el traceback
+    no permite ubicarla, o la falla ocurrió en otra línea aunque tipo y fragmento coincidan (por
+    ejemplo, una comprobación previa con el mismo mensaje), rechaza;
   - **nombre nuevo** (ronda 10, hallazgo 3): si el tipo declarado es `ImportError` (o
     `ModuleNotFoundError`) o `AttributeError`, el `test:` lleva además el trailer
     `Flujo-Nombre-Nuevo: <modulo>[:<atributo>]`, y el juez exige, por análisis estático con `ast`
@@ -325,7 +331,9 @@ evidencia del arranque).
   (rondas 8 y 9). Una edición que llega con el check ya corriendo no se pierde (ronda 10, hallazgo
   1, y ronda 11, hallazgos 2 y 5): el primer paso del workflow pone en `pending` el estado de commit
   `flujo-vigente` del HEAD, que el ruleset A exige junto a `flujo` y que solo el check vuelve a
-  `success` tras una evaluación en verde; después espera y vuelve a correr el check hasta ver una
+  `success` tras una evaluación en verde, y nunca si hay una invalidación (`invalidado=`) posterior
+  a su `inicio_lectura` (lo comprueba antes y después de publicar, ronda 12, hallazgo 3); el check
+  tiene por eso `statuses: write` además de sus permisos de lectura; después espera y vuelve a correr el check hasta ver una
   ejecución terminada cuyo `inicio_lectura` (cuando **empezó** a leer las partes) sea posterior a la
   edición; sus ejecuciones no se cancelan entre sí. Un fallo después del primer paso deja el merge
   bloqueado; un fallo del primer paso mismo es un riesgo aceptado que T016 mide. Como el estado vive
